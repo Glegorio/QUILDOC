@@ -1,4 +1,4 @@
-//! `oxdoc-core` — Format-independent Document IR, styling, diagnostics, and I/O contracts.
+//! `oxdoc-ir` — Format-independent Document IR, styling, diagnostics, and I/O contracts.
 //!
 //! This crate defines the semantic core shared by all `oxdoc` parsers, layout
 //! engines, and export backends. It has zero mandatory external dependencies

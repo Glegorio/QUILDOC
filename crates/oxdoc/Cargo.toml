@@ -17,7 +17,7 @@ xlsx = ["dep:oxdoc-ooxml", "oxdoc-ooxml/xlsx"]
 pdf = ["dep:oxdoc-layout", "dep:oxdoc-pdf"]
 
 [dependencies]
-oxdoc-core.workspace = true
+oxdoc-ir.workspace = true
 oxdoc-ooxml = { workspace = true, optional = true, default-features = false }
 oxdoc-layout = { workspace = true, optional = true }
 oxdoc-pdf = { workspace = true, optional = true }

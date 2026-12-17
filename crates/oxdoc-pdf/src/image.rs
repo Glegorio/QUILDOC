@@ -4,7 +4,7 @@ use std::io::{Cursor, Write};
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
-use oxdoc_core::{ImageFormat, ImageResource};
+use oxdoc_ir::{ImageFormat, ImageResource};
 
 use crate::error::PdfError;
 

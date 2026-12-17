@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use oxdoc_core::CoreError;
+use oxdoc_ir::CoreError;
 
 /// Fatal errors produced during font loading or document layout.
 #[derive(Debug)]

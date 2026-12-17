@@ -1,6 +1,6 @@
 //! Deterministic layout and pagination tests for `oxdoc-layout`.
 
-use oxdoc_core::{
+use oxdoc_ir::{
     DiagnosticCode, Document, PageSetup, Paragraph, Pt, Table, TableCell, TableRow, TextStyle,
 };
 use oxdoc_layout::{FontRegistry, LayoutEngine, LayoutError, LayoutItem};

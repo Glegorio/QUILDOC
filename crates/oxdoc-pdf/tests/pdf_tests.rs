@@ -1,6 +1,6 @@
 //! Integration tests for `oxdoc-pdf` emission (text, tables, links, PNG+alpha, metadata).
 
-use oxdoc_core::{DiagnosticCode, Document, ImageFormat, Pt};
+use oxdoc_ir::{DiagnosticCode, Document, ImageFormat, Pt};
 use oxdoc_layout::FontRegistry;
 use oxdoc_pdf::PdfRenderer;
 

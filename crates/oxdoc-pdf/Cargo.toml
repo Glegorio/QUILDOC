@@ -11,7 +11,7 @@ categories.workspace = true
 
 [dependencies]
 flate2.workspace = true
-oxdoc-core.workspace = true
+oxdoc-ir.workspace = true
 oxdoc-layout.workspace = true
 pdf-writer.workspace = true
 png.workspace = true

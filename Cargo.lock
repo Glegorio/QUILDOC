@@ -151,7 +151,7 @@ dependencies = [
 name = "oxdoc"
 version = "0.1.0"
 dependencies = [
- "oxdoc-core",
+ "oxdoc-ir",
  "oxdoc-layout",
  "oxdoc-ooxml",
  "oxdoc-pdf",
@@ -159,14 +159,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "oxdoc-core"
+name = "oxdoc-ir"
 version = "0.1.0"
 
 [[package]]
 name = "oxdoc-layout"
 version = "0.1.0"
 dependencies = [
- "oxdoc-core",
+ "oxdoc-ir",
  "ttf-parser",
 ]
 
@@ -174,7 +174,7 @@ dependencies = [
 name = "oxdoc-ooxml"
 version = "0.1.0"
 dependencies = [
- "oxdoc-core",
+ "oxdoc-ir",
  "quick-xml",
  "zip",
 ]
@@ -184,7 +184,7 @@ name = "oxdoc-pdf"
 version = "0.1.0"
 dependencies = [
  "flate2",
- "oxdoc-core",
+ "oxdoc-ir",
  "oxdoc-layout",
  "pdf-writer",
  "png",

@@ -1,6 +1,6 @@
 //! Greedy block layout, line wrapping, multi-page table splitting, and pagination engine.
 
-use oxdoc_core::{
+use oxdoc_ir::{
     Alignment, Block, Border, Color, Diagnostics, Document, HeaderFooter, ImageBlock, Inline, List,
     ListKind, PageSetup, Paragraph, Pt, ResolvedParagraphStyle, ResolvedTextStyle, Section, Table,
     TableRow, UnderlineStyle,
@@ -305,7 +305,7 @@ impl<'a> LayoutEngine<'a> {
                     if b_idx == 0 {
                         p_copy
                             .inlines
-                            .insert(0, Inline::TextRun(oxdoc_core::TextRun::new(marker.clone())));
+                            .insert(0, Inline::TextRun(oxdoc_ir::TextRun::new(marker.clone())));
                     }
                     let item_x = origin_x + level_indent;
                     let item_w = Pt::new((avail_w.get() - level_indent.get()).max(20.0));
@@ -744,7 +744,7 @@ enum LineFragment {
         link_target: Option<String>,
     },
     Image {
-        resource_id: oxdoc_core::ResourceId,
+        resource_id: oxdoc_ir::ResourceId,
         width: Pt,
         height: Pt,
     },

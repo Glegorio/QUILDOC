@@ -1,6 +1,6 @@
 //! Format-independent typography, block layout, and pagination engine for `oxdoc`.
 //!
-//! `oxdoc-layout` consumes an [`oxdoc_core::Document`] and a [`FontRegistry`]
+//! `oxdoc-layout` consumes an [`oxdoc_ir::Document`] and a [`FontRegistry`]
 //! and produces a [`LayoutTree`] containing paginated, positioned visual
 //! primitives completely independent of PDF or any other output backend.
 
@@ -12,7 +12,7 @@ pub mod tree;
 pub use engine::LayoutEngine;
 pub use error::LayoutError;
 pub use font::{FontId, FontMetrics, FontRegistry, LoadedFont, StandardFont};
-pub use oxdoc_core;
+pub use oxdoc_ir;
 pub use tree::{
     LayoutItem, LayoutPage, LayoutTree, PositionedImage, PositionedLine, PositionedLink,
     PositionedRect, PositionedText,

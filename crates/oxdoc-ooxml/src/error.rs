@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use oxdoc_core::CoreError;
+use oxdoc_ir::CoreError;
 
 /// Fatal errors produced while reading or writing OOXML packages.
 #[derive(Debug)]
@@ -37,7 +37,7 @@ pub enum OoxmlError {
     },
     /// A relationship target or package structure is invalid.
     InvalidPackage(String),
-    /// An error from `oxdoc-core`.
+    /// An error from `oxdoc-ir`.
     Core(CoreError),
     /// An underlying I/O error.
     Io(std::io::Error),

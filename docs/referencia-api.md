@@ -282,7 +282,7 @@ Todos os erros implementam `std::fmt::Display` e `std::error::Error` (compatíve
 
 | Tipo de Erro | Origem | Principais Variantes |
 |---|---|---|
-| `CoreError` | `oxdoc-core` | `InvalidPageSetup`, `MissingResource`, `MissingStyle`, `StyleInheritanceCycle`, `InvalidTableStructure`, `InvalidDimension`, `Io` |
+| `CoreError` | `oxdoc-ir` | `InvalidPageSetup`, `MissingResource`, `MissingStyle`, `StyleInheritanceCycle`, `InvalidTableStructure`, `InvalidDimension`, `Io` |
 | `OoxmlError` | `oxdoc-ooxml` | `Zip`, `Xml { part, source }`, `SecurityLimitExceeded { limit, details }`, `InvalidPath { path, reason }`, `MissingPart`, `InvalidPackage`, `Core`, `Io` |
 | `LayoutError` | `oxdoc-layout` | `Core`, `InvalidFont { name, reason }`, `Io` |
 | `PdfError` | `oxdoc-pdf` | `Layout`, `InvalidImage { reason }`, `Io` |

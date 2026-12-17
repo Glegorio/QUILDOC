@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use oxdoc_core::{Diagnostic, DiagnosticCode, Diagnostics, Document, ResourceId};
+use oxdoc_ir::{Diagnostic, DiagnosticCode, Diagnostics, Document, ResourceId};
 use oxdoc_layout::{FontId, FontRegistry, LayoutEngine, LayoutItem, LayoutTree, StandardFont};
 use pdf_writer::types::{
     ActionType, AnnotationType, BorderType, CidFontType, FontFlags, SystemInfo,
@@ -15,7 +15,7 @@ use ttf_parser::Face;
 use crate::error::PdfError;
 use crate::image::{PdfImageData, prepare_pdf_image, zlib_compress};
 
-/// Renders `oxdoc_core::Document` (via `oxdoc-layout`) into PDF 1.7 bytes.
+/// Renders `oxdoc_ir::Document` (via `oxdoc-layout`) into PDF 1.7 bytes.
 pub struct PdfRenderer<'a> {
     fonts: &'a FontRegistry,
 }

@@ -1,5 +1,5 @@
 [package]
-name = "oxdoc-core"
+name = "oxdoc-ir"
 description = "Format-independent Document IR, styling, diagnostics, and core contracts for oxdoc"
 version.workspace = true
 edition.workspace = true

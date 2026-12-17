@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/oxdoc-core",
+    "crates/oxdoc-ir",
     "crates/oxdoc-ooxml",
     "crates/oxdoc-layout",
     "crates/oxdoc-pdf",
@@ -18,7 +18,7 @@ keywords = ["docx", "xlsx", "pdf", "ooxml", "document"]
 categories = ["encoding", "parsing", "text-processing"]
 
 [workspace.dependencies]
-oxdoc-core = { path = "crates/oxdoc-core", version = "0.1.0" }
+oxdoc-ir = { path = "crates/oxdoc-ir", version = "0.1.0" }
 oxdoc-ooxml = { path = "crates/oxdoc-ooxml", version = "0.1.0" }
 oxdoc-layout = { path = "crates/oxdoc-layout", version = "0.1.0" }
 oxdoc-pdf = { path = "crates/oxdoc-pdf", version = "0.1.0" }

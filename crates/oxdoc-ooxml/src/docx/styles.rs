@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use oxdoc_core::{
+use oxdoc_ir::{
     Alignment, Color, ListKind, Metadata, ParagraphStyle, Pt, Style, Stylesheet, TextStyle,
     UnderlineStyle,
 };
@@ -206,7 +206,7 @@ fn handle_numbering_tag(
     Ok(())
 }
 
-/// Parses `word/styles.xml` into an [`oxdoc_core::Stylesheet`].
+/// Parses `word/styles.xml` into an [`oxdoc_ir::Stylesheet`].
 pub(crate) fn parse_styles(
     bytes: &[u8],
     part: &str,

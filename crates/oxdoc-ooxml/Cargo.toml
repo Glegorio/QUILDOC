@@ -15,7 +15,7 @@ docx = []
 xlsx = []
 
 [dependencies]
-oxdoc-core.workspace = true
+oxdoc-ir.workspace = true
 quick-xml.workspace = true
 zip.workspace = true
 

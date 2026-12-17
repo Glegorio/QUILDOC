@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufReader, Cursor, Read, Seek, Take};
 
-use oxdoc_core::{Diagnostic, DiagnosticCode, Diagnostics};
+use oxdoc_ir::{Diagnostic, DiagnosticCode, Diagnostics};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use zip::read::ZipFile;

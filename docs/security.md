@@ -6,7 +6,7 @@ Todo arquivo recebido externamente (DOCX, XLSX, ZIP, XML, imagens PNG/JPEG e fon
 
 ## Medidas Obrigatórias (RNF-003)
 
-### Implementadas na Fase 1 (`oxdoc-core`)
+### Implementadas na Fase 1 (`oxdoc-ir`)
 - Ausência de código `unsafe` (`#![forbid(unsafe_code)]` em todos os crates do workspace na fase inicial).
 - Ausência de `unwrap()`, `expect()` ou `panic!()` em caminhos públicos de validação e manipulação.
 - Erros estruturados (`CoreError`) separados de avisos não fatais (`Diagnostics`).
@@ -25,4 +25,4 @@ Todo arquivo recebido externamente (DOCX, XLSX, ZIP, XML, imagens PNG/JPEG e fon
 
 ## Política de Dependências
 
-Novas dependências exigem registro prévio de nome, versão, licença (compatível com `MIT OR Apache-2.0`), MSRV, suporte aos targets e justificativa técnica. Na Fase 1, `oxdoc-core` possui zero dependências obrigatórias.
+Novas dependências exigem registro prévio de nome, versão, licença (compatível com `MIT OR Apache-2.0`), MSRV, suporte aos targets e justificativa técnica. Na Fase 1, `oxdoc-ir` possui zero dependências obrigatórias.

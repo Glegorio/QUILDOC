@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 
-use oxdoc_core::DiagnosticCode;
+use oxdoc_ir::DiagnosticCode;
 use oxdoc_ooxml::{
     CellCoord, CellValue, DateSystem, MergedRange, SheetState, XlsxDateTime, XlsxWorkbook,
 };

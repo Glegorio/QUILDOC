@@ -2,7 +2,7 @@
 
 use std::io::{Cursor, Write};
 
-use oxdoc_core::{
+use oxdoc_ir::{
     Alignment, Block, Color, DiagnosticCode, Document, DocumentReader, DocumentWriter,
     HeaderFooter, ImageBlock, ImageFormat, Inline, LineBreak, Link, List, ListItem, ListKind,
     Orientation, PageSetup, Paragraph, ParagraphStyle, Pt, Section, Style, StyleId, Table,
@@ -215,7 +215,7 @@ fn reads_rich_docx_into_valid_document_ir() {
         .stylesheet
         .resolve_paragraph_style(
             Some(&StyleId::from("Heading1")),
-            &oxdoc_core::ParagraphStyle::new(),
+            &oxdoc_ir::ParagraphStyle::new(),
         )
         .expect("Heading1 resolves");
     assert_eq!(h1.alignment, Alignment::Center);

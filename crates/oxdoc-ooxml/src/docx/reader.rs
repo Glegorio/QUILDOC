@@ -1,9 +1,9 @@
-//! Streaming DOCX reader converting OOXML packages into `oxdoc_core::Document`.
+//! Streaming DOCX reader converting OOXML packages into `oxdoc_ir::Document`.
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Seek};
 
-use oxdoc_core::{
+use oxdoc_ir::{
     Block, Diagnostic, DiagnosticCode, Diagnostics, Document, DocumentReader, HeaderFooter,
     ImageFormat, Inline, InlineImage, LineBreak, Link, List, ListItem, Margins, Orientation,
     PageSetup, Paragraph, Pt, ReadOutput, ResourceId, Section, Table, TableCell, TableRow, TextRun,

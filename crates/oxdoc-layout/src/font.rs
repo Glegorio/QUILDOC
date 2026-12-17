@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use oxdoc_core::{Diagnostic, DiagnosticCode, Diagnostics, Pt};
+use oxdoc_ir::{Diagnostic, DiagnosticCode, Diagnostics, Pt};
 use ttf_parser::Face;
 
 use crate::error::LayoutError;

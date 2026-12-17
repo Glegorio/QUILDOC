@@ -33,13 +33,13 @@
 
 `oxdoc` é uma biblioteca modular em Rust puro para leitura, criação, manipulação e conversão de documentos **DOCX**, **XLSX** e **PDF**.
 
-Todos os formatos convergem para um modelo semântico intermediário independente de formato (**Document IR**) em `oxdoc-core`. O workspace aplica `#![forbid(unsafe_code)]`, não possui dependências nativas C/C++ obrigatórias e não invoca binários externos como LibreOffice ou Microsoft Office.
+Todos os formatos convergem para um modelo semântico intermediário independente de formato (**Document IR**) em `oxdoc-ir`. O workspace aplica `#![forbid(unsafe_code)]`, não possui dependências nativas C/C++ obrigatórias e não invoca binários externos como LibreOffice ou Microsoft Office.
 
 ### Capacidades Suportadas
 
 | Domínio | Escopo Implementado |
 |---|---|
-| **Document IR (`oxdoc-core`)** | Árvore por valor `Send + Sync` (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); unidade tipográfica `Pt` com conversões (polegadas, mm, twips, half-points, EMUs); herança determinística de estilos em 4 níveis com detecção de ciclos; registro de recursos binários `Arc<[u8]>`; builders fluentes; validação estrutural (`validate` / `validate_all`); visão de depuração `summary()`. |
+| **Document IR (`oxdoc-ir`)** | Árvore por valor `Send + Sync` (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); unidade tipográfica `Pt` com conversões (polegadas, mm, twips, half-points, EMUs); herança determinística de estilos em 4 níveis com detecção de ciclos; registro de recursos binários `Arc<[u8]>`; builders fluentes; validação estrutural (`validate` / `validate_all`); visão de depuração `summary()`. |
 | **DOCX (`oxdoc-ooxml`, feature `docx`)** | Leitor (`DocxReader`) e escritor (`DocxWriter`) sobre OPC/ZIP seguro com suporte a metadados (`core.xml`), estilos e herança (`styles.xml`), listas ordenadas e não ordenadas (`numbering.xml`), parágrafos, runs, formatação inline, quebras de linha/página, hyperlinks externos, tabelas (`tblHeader`, `gridSpan`, `vMerge` ↔ `row_span`), imagens PNG/JPEG, cabeçalhos/rodapés e `sectPr`. |
 | **XLSX (`oxdoc-ooxml`, feature `xlsx`)** | Leitor de workbooks (`XlsxWorkbook`) e iterador incremental de linhas (`XlsxStreamReader`) com listagem de abas e visibilidade (`Visible`, `Hidden`, `VeryHidden`), strings compartilhadas e inline, números, booleanos, células de erro, células mescladas, sistemas de datas `1900`/`1904`, valores em cache de fórmulas e `CellValue::FormulaUncached` explícito. |
 | **Motor de Layout (`oxdoc-layout`, feature `pdf`)** | `LayoutTree` independente de formato em coordenadas `Pt` top-down, `FontRegistry` (`ttf-parser` + fallback determinístico Standard 14), quebra automática de linha, alinhamentos, recuos, listas aninhadas, cabeçalhos/rodapés com numeração `{{PAGE}}` / `{{PAGES}}`, paginação automática e divisão de tabelas multipágina com repetição da linha de cabeçalho. |
@@ -76,7 +76,7 @@ Features padrão: `["docx", "xlsx", "pdf"]`. Desabilite o padrão para compilar 
 
 | Feature | Dependências Externas Adicionadas | Capacidades Habilitadas |
 |---|---|---|
-| *(nenhuma / `default-features = false`)* | **0** (apenas `std`) | `oxdoc-core`: Document IR, estilos, unidades, `replace_text`, `validate`, `summary` |
+| *(nenhuma / `default-features = false`)* | **0** (apenas `std`) | `oxdoc-ir`: Document IR, estilos, unidades, `replace_text`, `validate`, `summary` |
 | `docx` | `zip`, `quick-xml` | `DocxReader`, `DocxWriter`, `read_docx*`, `write_docx`, `to_docx_bytes` |
 | `xlsx` | `zip`, `quick-xml` | `XlsxWorkbook`, `XlsxStreamReader`, `open_xlsx*` |
 | `pdf` | `ttf-parser`, `pdf-writer`, `png`, `flate2` | `FontRegistry`, `LayoutEngine`, `PdfRenderer`, `to_pdf*`, `write_pdf*` |
@@ -243,7 +243,7 @@ cargo install oxdoc
 
 ```text
                  ┌─────────────────┐
-                 │    oxdoc-core   │  Document IR, estilos, unidades (Pt), validação
+                 │    oxdoc-ir   │  Document IR, estilos, unidades (Pt), validação
                  └────────┬────────┘
                           │
           ┌───────────────┼───────────────┐
@@ -261,7 +261,7 @@ cargo install oxdoc
                     └───────────┘
 ```
 
-- `oxdoc-core` possui **0 dependências externas** e não depende de nenhum crate de formato.
+- `oxdoc-ir` possui **0 dependências externas** e não depende de nenhum crate de formato.
 - Crates internos nunca dependem da fachada `oxdoc`.
 - `oxdoc-layout` emite uma `LayoutTree` agnóstica, independente do backend PDF.
 

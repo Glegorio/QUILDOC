@@ -5,7 +5,7 @@
 
 ## Contexto
 
-Embora a arquitetura modular (`oxdoc-core`, `oxdoc-ooxml`, `oxdoc-layout`, `oxdoc-pdf`, `oxdoc`) ofereça tipagem forte e ownership claro, a construção manual de documentos (`Document::new()` -> `Section::new(...)` -> `Paragraph::from_text(...)`) e a abertura manual de `std::fs::File` geram verbosidade desnecessária para os casos de uso mais comuns.
+Embora a arquitetura modular (`oxdoc-ir`, `oxdoc-ooxml`, `oxdoc-layout`, `oxdoc-pdf`, `oxdoc`) ofereça tipagem forte e ownership claro, a construção manual de documentos (`Document::new()` -> `Section::new(...)` -> `Paragraph::from_text(...)`) e a abertura manual de `std::fs::File` geram verbosidade desnecessária para os casos de uso mais comuns.
 
 ## Problema
 
@@ -36,4 +36,4 @@ Adotar o princípio **Fácil de compreender, fácil de programar, fácil de debu
 ## Consequências
 
 - **Positivas:** curva de aprendizado muito menor; código do usuário curto e legível; fácil depuração; 100% compatível com a camada de baixo nível já existente.
-- **Negativas:** ligeiro aumento na superfície de métodos auxiliares em `oxdoc-core` e `oxdoc` (mitigado por convenções estritas de nomenclatura).
+- **Negativas:** ligeiro aumento na superfície de métodos auxiliares em `oxdoc-ir` e `oxdoc` (mitigado por convenções estritas de nomenclatura).

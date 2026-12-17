@@ -124,7 +124,7 @@ impl Document {
     ///
     /// # Example
     /// ```rust
-    /// use oxdoc_core::Document;
+    /// use oxdoc_ir::Document;
     ///
     /// let doc = Document::a4().rich_paragraph(|p| {
     ///     p.text("Olá, ").bold("mundo").text("!")

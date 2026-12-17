@@ -1,6 +1,6 @@
 # Document IR — Especificação
 
-O **Document IR** (`oxdoc-core`) é a representação intermediária semântica e independente de formato utilizada entre parsers (DOCX/XLSX), APIs de manipulação, motor de layout e backends de emissão (PDF).
+O **Document IR** (`oxdoc-ir`) é a representação intermediária semântica e independente de formato utilizada entre parsers (DOCX/XLSX), APIs de manipulação, motor de layout e backends de emissão (PDF).
 
 ## Princípios
 

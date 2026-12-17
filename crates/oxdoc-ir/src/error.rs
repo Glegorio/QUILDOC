@@ -1,11 +1,11 @@
-//! Structured error types for `oxdoc-core`.
+//! Structured error types for `oxdoc-ir`.
 
 use std::fmt;
 
 use crate::resource::ResourceId;
 use crate::style::StyleId;
 
-/// Fatal errors produced by `oxdoc-core` operations and structural validation.
+/// Fatal errors produced by `oxdoc-ir` operations and structural validation.
 #[derive(Debug)]
 pub enum CoreError {
     /// A page setup has non-positive dimensions or margins that exceed page bounds.

@@ -15,7 +15,7 @@
 //! doc.validate().expect("documento válido");
 //! ```
 
-pub use oxdoc_core as core;
+pub use oxdoc_ir as core;
 
 #[cfg(any(feature = "docx", feature = "xlsx"))]
 pub use oxdoc_ooxml as ooxml;
@@ -26,36 +26,36 @@ pub use oxdoc_layout as layout;
 #[cfg(feature = "pdf")]
 pub use oxdoc_pdf as pdf;
 
-/// Reads a `.docx` file from disk into a [`oxdoc_core::Document`].
+/// Reads a `.docx` file from disk into a [`oxdoc_ir::Document`].
 ///
 /// For non-fatal diagnostics or custom [`oxdoc_ooxml::SecurityLimits`], use
 /// [`oxdoc_ooxml::DocxReader::open`] or [`oxdoc_ooxml::DocxReader::open_with_limits`].
 #[cfg(feature = "docx")]
 pub fn read_docx(
     path: impl AsRef<std::path::Path>,
-) -> Result<oxdoc_core::Document, oxdoc_ooxml::OoxmlError> {
+) -> Result<oxdoc_ir::Document, oxdoc_ooxml::OoxmlError> {
     Ok(oxdoc_ooxml::DocxReader::open(path)?.into_document())
 }
 
 /// Reads a `.docx` document directly from in-memory bytes.
 #[cfg(feature = "docx")]
-pub fn read_docx_bytes(bytes: &[u8]) -> Result<oxdoc_core::Document, oxdoc_ooxml::OoxmlError> {
+pub fn read_docx_bytes(bytes: &[u8]) -> Result<oxdoc_ir::Document, oxdoc_ooxml::OoxmlError> {
     Ok(oxdoc_ooxml::DocxReader::read_bytes(bytes)?.into_document())
 }
 
-/// Validates and saves a [`oxdoc_core::Document`] to a `.docx` file on disk.
+/// Validates and saves a [`oxdoc_ir::Document`] to a `.docx` file on disk.
 #[cfg(feature = "docx")]
 pub fn write_docx(
-    document: &oxdoc_core::Document,
+    document: &oxdoc_ir::Document,
     path: impl AsRef<std::path::Path>,
 ) -> Result<(), oxdoc_ooxml::OoxmlError> {
     oxdoc_ooxml::DocxWriter::save(document, path)?;
     Ok(())
 }
 
-/// Validates and serializes a [`oxdoc_core::Document`] into `.docx` bytes in memory.
+/// Validates and serializes a [`oxdoc_ir::Document`] into `.docx` bytes in memory.
 #[cfg(feature = "docx")]
-pub fn to_docx_bytes(document: &oxdoc_core::Document) -> Result<Vec<u8>, oxdoc_ooxml::OoxmlError> {
+pub fn to_docx_bytes(document: &oxdoc_ir::Document) -> Result<Vec<u8>, oxdoc_ooxml::OoxmlError> {
     let (bytes, _) = oxdoc_ooxml::DocxWriter::write_to_bytes(document)?;
     Ok(bytes)
 }
@@ -76,26 +76,26 @@ pub fn open_xlsx_bytes(
     oxdoc_ooxml::XlsxWorkbook::from_bytes(bytes)
 }
 
-/// Renders a [`oxdoc_core::Document`] to PDF 1.7 bytes using a custom [`oxdoc_layout::FontRegistry`].
+/// Renders a [`oxdoc_ir::Document`] to PDF 1.7 bytes using a custom [`oxdoc_layout::FontRegistry`].
 #[cfg(feature = "pdf")]
 pub fn to_pdf(
-    document: &oxdoc_core::Document,
+    document: &oxdoc_ir::Document,
     fonts: &oxdoc_layout::FontRegistry,
 ) -> Result<Vec<u8>, oxdoc_pdf::PdfError> {
     oxdoc_pdf::PdfRenderer::new(fonts).render(document)
 }
 
-/// Renders a [`oxdoc_core::Document`] to PDF 1.7 bytes using default built-in fonts (zero-config).
+/// Renders a [`oxdoc_ir::Document`] to PDF 1.7 bytes using default built-in fonts (zero-config).
 #[cfg(feature = "pdf")]
-pub fn to_pdf_default(document: &oxdoc_core::Document) -> Result<Vec<u8>, oxdoc_pdf::PdfError> {
+pub fn to_pdf_default(document: &oxdoc_ir::Document) -> Result<Vec<u8>, oxdoc_pdf::PdfError> {
     let fonts = oxdoc_layout::FontRegistry::new();
     oxdoc_pdf::PdfRenderer::new(&fonts).render(document)
 }
 
-/// Renders and saves a [`oxdoc_core::Document`] to a `.pdf` file on disk using custom fonts.
+/// Renders and saves a [`oxdoc_ir::Document`] to a `.pdf` file on disk using custom fonts.
 #[cfg(feature = "pdf")]
 pub fn write_pdf(
-    document: &oxdoc_core::Document,
+    document: &oxdoc_ir::Document,
     fonts: &oxdoc_layout::FontRegistry,
     path: impl AsRef<std::path::Path>,
 ) -> Result<(), oxdoc_pdf::PdfError> {
@@ -103,10 +103,10 @@ pub fn write_pdf(
     Ok(())
 }
 
-/// Renders and saves a [`oxdoc_core::Document`] to a `.pdf` file on disk using default built-in fonts.
+/// Renders and saves a [`oxdoc_ir::Document`] to a `.pdf` file on disk using default built-in fonts.
 #[cfg(feature = "pdf")]
 pub fn write_pdf_default(
-    document: &oxdoc_core::Document,
+    document: &oxdoc_ir::Document,
     path: impl AsRef<std::path::Path>,
 ) -> Result<(), oxdoc_pdf::PdfError> {
     let fonts = oxdoc_layout::FontRegistry::new();
@@ -116,7 +116,7 @@ pub fn write_pdf_default(
 
 /// Commonly used types for building, reading, writing, laying out, and exporting documents.
 pub mod prelude {
-    pub use oxdoc_core::{
+    pub use oxdoc_ir::{
         Alignment, Block, Border, Borders, Color, CoreError, Diagnostic, DiagnosticCode,
         DiagnosticLevel, Diagnostics, Document, DocumentReader, DocumentWriter, HeaderFooter,
         ImageBlock, ImageFormat, ImageResource, Inline, InlineImage, LineBreak, Link, List,

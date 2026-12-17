@@ -5,11 +5,11 @@
 
 use std::fmt::Write as _;
 
-use oxdoc_core::{Border, Color, Diagnostics, Pt, ResourceId, UnderlineStyle};
+use oxdoc_ir::{Border, Color, Diagnostics, Pt, ResourceId, UnderlineStyle};
 
 use crate::font::FontId;
 
-/// Complete paginated layout result produced from an `oxdoc_core::Document`.
+/// Complete paginated layout result produced from an `oxdoc_ir::Document`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutTree {
     /// Ordered laid-out pages.

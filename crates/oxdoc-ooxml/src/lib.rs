@@ -20,7 +20,7 @@ pub mod xlsx;
 
 pub use error::OoxmlError;
 pub use limits::SecurityLimits;
-pub use oxdoc_core;
+pub use oxdoc_ir;
 pub use package::{ContentTypes, OoxmlPackage, Relationship, Relationships};
 
 #[cfg(feature = "docx")]

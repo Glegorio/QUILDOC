@@ -8,9 +8,9 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Added
 - **Workspace modular (`edition = "2024"`, MSRV `1.85`, `#![forbid(unsafe_code)]`):**
-  - Crates `oxdoc-core`, `oxdoc-ooxml`, `oxdoc-layout`, `oxdoc-pdf` e fachada `oxdoc` com feature flags (`docx`, `xlsx`, `pdf`).
+  - Crates `oxdoc-ir`, `oxdoc-ooxml`, `oxdoc-layout`, `oxdoc-pdf` e fachada `oxdoc` com feature flags (`docx`, `xlsx`, `pdf`).
   - Licenças duais (`MIT OR Apache-2.0`), CI via GitHub Actions e documentação técnica em `docs/`.
-- **`oxdoc-core` (Document IR e Dialeto Fluente):**
+- **`oxdoc-ir` (Document IR e Dialeto Fluente):**
   - Unidades tipográficas (`Pt`) com conversões para polegadas, mm, twips, half-points e EMUs.
   - Document IR por valor (`Document`, `Metadata`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`, `Resources` com `Arc<[u8]>`).
   - `Stylesheet` com resolução determinística em 4 níveis e detecção de ciclos de herança.

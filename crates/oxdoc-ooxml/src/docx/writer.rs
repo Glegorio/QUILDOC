@@ -1,10 +1,10 @@
-//! `WordprocessingML` (`.docx`) writer serializing `oxdoc_core::Document` into valid OOXML.
+//! `WordprocessingML` (`.docx`) writer serializing `oxdoc_ir::Document` into valid OOXML.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{Cursor, Seek, Write};
 
-use oxdoc_core::{
+use oxdoc_ir::{
     Alignment, Block, Color, Diagnostics, Document, DocumentWriter, HeaderFooter, ImageFormat,
     Inline, ListKind, Orientation, PageSetup, Paragraph, ParagraphStyle, ResourceId, Section,
     Stylesheet, Table, TextRun, TextStyle, UnderlineStyle,
@@ -543,7 +543,7 @@ fn render_blocks(
             Block::Image(img) => {
                 let mut para = Paragraph::new();
                 para.style.alignment = img.alignment;
-                para.inlines.push(Inline::Image(oxdoc_core::InlineImage {
+                para.inlines.push(Inline::Image(oxdoc_ir::InlineImage {
                     resource_id: img.resource_id,
                     width: img.width,
                     height: img.height,
@@ -570,7 +570,7 @@ fn render_paragraph(
     out.push_str("<w:p>");
     render_ppr(
         &p.style,
-        p.style_id.as_ref().map(oxdoc_core::StyleId::as_str),
+        p.style_id.as_ref().map(oxdoc_ir::StyleId::as_str),
         num_pr,
         out,
     );
@@ -619,8 +619,8 @@ fn render_paragraph(
                         &target,
                         false,
                     );
-                    let cx = img.width.map_or(914_400, oxdoc_core::Pt::to_emus).max(1);
-                    let cy = img.height.map_or(914_400, oxdoc_core::Pt::to_emus).max(1);
+                    let cx = img.width.map_or(914_400, oxdoc_ir::Pt::to_emus).max(1);
+                    let cy = img.height.map_or(914_400, oxdoc_ir::Pt::to_emus).max(1);
                     let id = *doc_pr_id;
                     *doc_pr_id += 1;
                     let descr = img.alt_text.as_deref().unwrap_or("");
@@ -739,7 +739,7 @@ fn render_run(run: &TextRun, out: &mut String) {
     out.push_str("<w:r>");
     render_rpr(
         &run.style,
-        run.style_id.as_ref().map(oxdoc_core::StyleId::as_str),
+        run.style_id.as_ref().map(oxdoc_ir::StyleId::as_str),
         out,
     );
     if !run.text.is_empty() {

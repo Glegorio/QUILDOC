@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O Document IR (`oxdoc-core`) precisa ser manipulado de forma ergonômica em Rust seguro, sem depender de `Rc<RefCell<T>>` ou `Arc<Mutex<T>>`, e sem causar cópias desnecessárias de buffers binários grandes (como imagens PNG/JPEG) ao passar do documento para o motor de layout e backend PDF.
+O Document IR (`oxdoc-ir`) precisa ser manipulado de forma ergonômica em Rust seguro, sem depender de `Rc<RefCell<T>>` ou `Arc<Mutex<T>>`, e sem causar cópias desnecessárias de buffers binários grandes (como imagens PNG/JPEG) ao passar do documento para o motor de layout e backend PDF.
 
 ## Problema
 

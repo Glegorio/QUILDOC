@@ -10,7 +10,7 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-oxdoc-core.workspace = true
+oxdoc-ir.workspace = true
 ttf-parser.workspace = true
 
 [lints]

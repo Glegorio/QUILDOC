@@ -1,8 +1,8 @@
-//! Integration tests for `oxdoc-core`.
+//! Integration tests for `oxdoc-ir`.
 
 use std::sync::Arc;
 
-use oxdoc_core::{
+use oxdoc_ir::{
     Alignment, Block, Border, Borders, Color, CoreError, Diagnostic, DiagnosticCode,
     DiagnosticLevel, Diagnostics, Document, HeaderFooter, ImageBlock, ImageFormat, Inline,
     InlineImage, Link, List, ListItem, ListKind, Margins, Orientation, PageSetup, Paragraph,
