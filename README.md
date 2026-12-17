@@ -1,0 +1,306 @@
+<div align="center">
+
+<img src="assets/banner.svg" alt="oxdoc" width="520" />
+
+<br />
+
+[![Rust](https://img.shields.io/badge/Rust-1.85%2B-7C3AED?style=flat-square&logo=rust&logoColor=white)](#installation)
+[![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-0EA5E9?style=flat-square)](#license)
+[![Unsafe](https://img.shields.io/badge/unsafe-forbid-10B981?style=flat-square)](#security)
+[![DOCX](https://img.shields.io/badge/DOCX-read%20%2F%20write-8B5CF6?style=flat-square)](#supported-capabilities)
+[![XLSX](https://img.shields.io/badge/XLSX-streaming-059669?style=flat-square)](#xlsx-reading-and-incremental-streaming)
+[![PDF](https://img.shields.io/badge/PDF-1.7-E11D48?style=flat-square)](#pdf-17-emission-and-truetype-fonts)
+
+<br />
+
+**English** · [Português](README.pt-BR.md)
+
+<br />
+
+[Installation](#installation) ·
+[Quick Start](#quick-start) ·
+[Usage Guide](#usage-guide) ·
+[CLI](#cli) ·
+[Architecture](#architecture) ·
+[Benchmarks](#benchmarks) ·
+[API Reference](docs/referencia-api.md)
+
+</div>
+
+---
+
+## Overview
+
+`oxdoc` is a modular, pure-Rust library for reading, creating, manipulating, and converting **DOCX**, **XLSX**, and **PDF** documents.
+
+All formats converge on a format-independent semantic model (**Document IR**) in `oxdoc-core`. The entire workspace enforces `#![forbid(unsafe_code)]`, has zero mandatory C/C++ native dependencies, and does not invoke external binaries such as LibreOffice or Microsoft Office.
+
+### Supported Capabilities
+
+| Domain | Implemented Scope |
+|---|---|
+| **Document IR (`oxdoc-core`)** | Value-owned `Send + Sync` tree (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); typographic point (`Pt`) unit conversions (inches, mm, twips, half-points, EMUs); deterministic 4-level style inheritance with cycle detection; `Arc<[u8]>` binary resource registry; fluent builder API; structural validation (`validate` / `validate_all`); `summary()` debug view. |
+| **DOCX (`oxdoc-ooxml`, feature `docx`)** | Secure OPC/ZIP reader (`DocxReader`) and writer (`DocxWriter`) supporting metadata (`core.xml`), named styles and inheritance (`styles.xml`), ordered/unordered lists (`numbering.xml`), paragraphs, runs, inline formatting, soft line breaks, page breaks, external hyperlinks, tables (`tblHeader`, `gridSpan`, `vMerge` ↔ `row_span`), embedded PNG/JPEG images, headers/footers, and `sectPr` page setup. |
+| **XLSX (`oxdoc-ooxml`, feature `xlsx`)** | Workbook reader (`XlsxWorkbook`) and streaming row iterator (`XlsxStreamReader`) supporting sheet listing and visibility states (`Visible`, `Hidden`, `VeryHidden`), shared and inline strings, numbers, booleans, error cells, merged ranges, `1900`/`1904` date systems, cached formula values, and explicit `CellValue::FormulaUncached` reporting. |
+| **Layout Engine (`oxdoc-layout`, feature `pdf`)** | Format-independent `LayoutTree` with top-down `Pt` coordinates, `FontRegistry` (`ttf-parser` + deterministic Standard 14 fallback), word-wrapping line breaking, alignments, indents, nested lists, running headers/footers with `{{PAGE}}` / `{{PAGES}}` counters, automatic pagination, and multi-page table splitting with header row repetition. |
+| **PDF 1.7 Backend (`oxdoc-pdf`, feature `pdf`)** | `PdfRenderer` emitting PDF 1.7 streams (`pdf-writer`), Standard 14 Type1 fonts (`WinAnsiEncoding`), embedded TrueType Unicode fonts (`Type0` / `CIDFontType2` + `ToUnicode` CMap), PNG decoding with alpha `/SMask` separation (`png`), direct JPEG passthrough (`DCTDecode`), vector primitives, clickable URI `/Link` annotations, and document metadata. |
+| **Security & Diagnostics** | Configurable `SecurityLimits` guarding against ZIP bombs (streaming byte limits and compression ratio checks), path traversal, excessive archive entries, abusive XML nesting depth, and oversized image dimensions (`16,384 × 16,384` px max). Fatal errors (`Result<_, E>`) are strictly separated from non-fatal `Diagnostics`. |
+
+---
+
+## Installation
+
+Add `oxdoc` to your project without cloning this repository.
+
+**From crates.io:**
+
+```bash
+cargo add oxdoc
+```
+
+```toml
+[dependencies]
+oxdoc = "0.1"
+```
+
+**Directly from GitHub:**
+
+```toml
+[dependencies]
+oxdoc = { git = "https://github.com/Glegorio/OXDOC" }
+```
+
+### Feature Flags
+
+Default features: `["docx", "xlsx", "pdf"]`. Disable defaults to compile only the modules you need:
+
+| Feature | External Dependencies Added | Capabilities Enabled |
+|---|---|---|
+| *(none / `default-features = false`)* | **0** (`std` only) | `oxdoc-core`: Document IR, styles, units, `replace_text`, `validate`, `summary` |
+| `docx` | `zip`, `quick-xml` | `DocxReader`, `DocxWriter`, `read_docx*`, `write_docx`, `to_docx_bytes` |
+| `xlsx` | `zip`, `quick-xml` | `XlsxWorkbook`, `XlsxStreamReader`, `open_xlsx*` |
+| `pdf` | `ttf-parser`, `pdf-writer`, `png`, `flate2` | `FontRegistry`, `LayoutEngine`, `PdfRenderer`, `to_pdf*`, `write_pdf*` |
+
+```toml
+[dependencies]
+oxdoc = { version = "0.1", default-features = false, features = ["docx", "pdf"] }
+```
+
+**MSRV:** Rust `1.85+` (Edition `2024`).
+
+---
+
+## Quick Start
+
+```rust
+use oxdoc::prelude::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut doc = Document::a4()
+        .title("Commercial Proposal")
+        .author("Engineering Team")
+        .header_text("Proposal {{YEAR}}")
+        .footer_text("Page {{PAGE}} of {{PAGES}}")
+        .heading("Proposal for {{CLIENT}}")
+        .rich_paragraph(|p| {
+            p.text("Prepared for ")
+                .bold("{{CLIENT}}")
+                .text(" — ")
+                .link("https://example.org", "client portal")
+        })
+        .bullet_list(["Immediate delivery", "Pure Rust runtime"])
+        .table_with_header(["Item", "Price"], [["Annual License", "$1,200.00"]]);
+
+    // Replaces placeholders even when split across multiple TextRuns
+    doc.replace_text("{{CLIENT}}", "Acme Corp");
+    doc.replace_text("{{YEAR}}", "2026");
+
+    oxdoc::write_docx(&doc, "proposal.docx")?;
+    oxdoc::write_pdf_default(&doc, "proposal.pdf")?;
+
+    println!("{}", doc.summary());
+    Ok(())
+}
+```
+
+---
+
+## Usage Guide
+
+For a complete dictionary of all public functions, structs, and methods with copy-pasteable snippets, see [docs/referencia-api.md](docs/referencia-api.md).
+
+### DOCX Template Processing (Disk and In-Memory)
+
+```rust
+use oxdoc::prelude::*;
+
+fn render_contract() -> Result<(), Box<dyn std::error::Error>> {
+    let mut doc = oxdoc::read_docx("contract_template.docx")?;
+    doc.replace_text("{{CLIENT}}", "Acme Corp");
+    doc.replace_text("{{DATE}}", "2026-12-17");
+
+    oxdoc::write_docx(&doc, "contract_out.docx")?;
+    oxdoc::write_pdf_default(&doc, "contract_out.pdf")?;
+    Ok(())
+}
+```
+
+For HTTP services, serverless workers, or WebAssembly environments without filesystem access:
+
+```rust
+let mut doc = oxdoc::read_docx_bytes(&incoming_docx)?;
+doc.replace_text("{{CLIENT}}", "Acme Corp");
+
+let docx_bytes: Vec<u8> = oxdoc::to_docx_bytes(&doc)?;
+let pdf_bytes: Vec<u8> = oxdoc::to_pdf_default(&doc)?;
+```
+
+### PDF 1.7 Emission and TrueType Fonts
+
+By default, `to_pdf_default` / `write_pdf_default` uses built-in Standard 14 Helvetica metrics. For full Unicode rendering and font embedding (`CIDFontType2` + `ToUnicode` CMap), load `.ttf`/`.otf` files or byte slices into `FontRegistry`:
+
+```rust
+use oxdoc::prelude::*;
+
+let mut fonts = FontRegistry::new();
+fonts.load_file("Inter", "assets/Inter-Regular.ttf")?;
+fonts.set_default("Inter");
+
+let pdf_bytes = oxdoc::to_pdf(&doc, &fonts)?;
+std::fs::write("output.pdf", pdf_bytes)?;
+```
+
+### XLSX Reading and Incremental Streaming
+
+`XlsxStreamReader` parses rows sequentially from the underlying ZIP deflate stream without materializing all rows in memory. `XlsxWorkbook` loads global `sharedStrings.xml` and `styles.xml` tables once on open.
+
+```rust
+use oxdoc::prelude::*;
+
+fn stream_sales() -> Result<(), OoxmlError> {
+    let mut wb = oxdoc::open_xlsx("sales.xlsx")?;
+
+    for sheet in wb.sheets() {
+        println!("{} ({:?})", sheet.name, sheet.state);
+    }
+
+    for row in wb.stream_sheet("Sales")?.skip(1).take(100) {
+        let row = row?;
+        let product = row.get(1).and_then(Cell::as_str).unwrap_or("");
+        let amount = row.get(2).and_then(Cell::as_f64).unwrap_or(0.0);
+        println!("Row {}: {} = {:.2}", row.index, product, amount);
+    }
+
+    Ok(())
+}
+```
+
+### Security Limits, Validation, and Diagnostics
+
+All external ZIP/XML/DOCX/XLSX inputs are treated as untrusted. Customize `SecurityLimits` and inspect non-fatal `Diagnostics` via `DocxReader` / `XlsxWorkbook`:
+
+```rust
+use oxdoc::prelude::*;
+
+let limits = SecurityLimits {
+    max_archive_bytes: 16 * 1024 * 1024,
+    max_entries: 1_024,
+    max_part_bytes: 8 * 1024 * 1024,
+    max_total_uncompressed_bytes: 32 * 1024 * 1024,
+    max_compression_ratio: 100,
+    max_xml_depth: 128,
+};
+
+let output = DocxReader::open_with_limits("upload.docx", limits)?;
+output.document.validate()?;
+
+for diag in &output.diagnostics {
+    eprintln!("{diag}");
+}
+```
+
+---
+
+## CLI
+
+Install the `oxdoc` binary directly without cloning:
+
+```bash
+cargo install oxdoc
+```
+
+| Command | Action |
+|---|---|
+| `oxdoc inspect <file.docx>` | Print document structural `summary()` and non-fatal diagnostics |
+| `oxdoc to-pdf <input.docx> <output.pdf>` | Convert a `.docx` file directly to `.pdf` |
+| `oxdoc replace <in.docx> <out.docx> <from> <to>` | Replace text placeholders across a `.docx` document |
+| `oxdoc sheets <file.xlsx>` | List worksheet names, visibility states, and workbook date system |
+| `oxdoc version` | Display version and compiled feature flags |
+
+---
+
+## Architecture
+
+```text
+                 ┌─────────────────┐
+                 │    oxdoc-core   │  Document IR, styles, units (Pt), validation
+                 └────────┬────────┘
+                          │
+          ┌───────────────┼───────────────┐
+          ▼               ▼               ▼
+   ┌────────────┐  ┌─────────────┐  ┌───────────┐
+   │ oxdoc-ooxml│  │ oxdoc-layout│  │ Extensions│
+   └────────────┘  └──────┬──────┘  └───────────┘
+                          ▼
+                    ┌───────────┐
+                    │ oxdoc-pdf │
+                    └───────────┘
+
+                    ┌───────────┐
+                    │   oxdoc   │  Public facade, CLI, prelude, feature flags
+                    └───────────┘
+```
+
+- `oxdoc-core` has **0 external dependencies** and never depends on format crates.
+- Internal crates never depend on the `oxdoc` facade.
+- `oxdoc-layout` emits a backend-agnostic `LayoutTree` independent of PDF.
+
+---
+
+## Benchmarks
+
+Reproducible benchmark executed with `cargo run --release -p oxdoc --example benchmark` (`Windows x86_64`, `rustc 1.100.1`, default features):
+
+| Scenario | Measured Time | Output / Throughput |
+|---|---|---|
+| 10-page DOCX write (`to_docx_bytes`) | `2.63 ms` | `3,611 bytes` |
+| 10-page DOCX read (`read_docx_bytes`) | `1.40 ms` | `Document` IR |
+| Placeholder replacement (`replace_text`) | `0.18 ms` | In-memory |
+| 10-page layout (`LayoutEngine::layout`) | `0.73 ms` | `10` pages |
+| 10-page PDF 1.7 emission (`PdfRenderer`) | `3.00 ms` | `11,432 bytes` |
+| **100,000-row × 5-col XLSX streaming** | **`478.12 ms`** | **~209,153 rows/s** (`500,000` cells) |
+
+See [docs/benchmarks.md](docs/benchmarks.md) for methodology and caveats.
+
+---
+
+## Documentation
+
+- [API Reference Guide](docs/referencia-api.md)
+- [Workspace Architecture](docs/architecture.md)
+- [Document IR Specification](docs/document-ir.md)
+- [Compatibility Matrix](docs/compatibility.md)
+- [Security Model](docs/security.md)
+- [Benchmarks](docs/benchmarks.md)
+- [Changelog](CHANGELOG.md)
+
+## Security
+
+See [docs/security.md](docs/security.md) for threat model details, ZIP bomb protection, path traversal validation, XML depth limits, and image decoding bounds.
+
+## License
+
+Dual-licensed under **MIT** or **Apache-2.0**, at your option:
+
+- [LICENSE-MIT](LICENSE-MIT)
+- [LICENSE-APACHE](LICENSE-APACHE)

@@ -1,0 +1,11 @@
+/target
+**/*.rs.bk
+*.pdb
+.DS_Store
+Thumbs.db
+
+# Local workspace notes
+oxdoc-PRD-AI-READY.md
+AGENTS.md
+IMPLEMENTATION_PLAN.md
+TASKS.md

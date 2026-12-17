@@ -1,0 +1,612 @@
+//! Document Intermediate Representation (Document IR).
+//!
+//! All types in this module use direct value ownership (`Vec`, structs, enums)
+//! without interior mutability (`Rc<RefCell<_>>` / `Arc<Mutex<_>>`).
+
+use crate::resource::{ResourceId, Resources};
+use crate::style::{
+    Alignment, Borders, ParagraphStyle, StyleId, Stylesheet, TableStyle, TextStyle,
+};
+use crate::units::Pt;
+
+/// Top-level semantic document representation.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Document {
+    /// Document metadata (title, author, language, etc.).
+    pub metadata: Metadata,
+    /// Named styles and inheritance hierarchy.
+    pub stylesheet: Stylesheet,
+    /// Document-owned binary resources (images).
+    pub resources: Resources,
+    /// Ordered sections comprising the document body.
+    pub sections: Vec<Section>,
+}
+
+impl Document {
+    /// Creates an empty document with no sections.
+    pub const fn new() -> Self {
+        Self {
+            metadata: Metadata::new(),
+            stylesheet: Stylesheet::new(),
+            resources: Resources::new(),
+            sections: Vec::new(),
+        }
+    }
+
+    /// Appends a [`Section`] to the document.
+    pub fn push_section(&mut self, section: Section) {
+        self.sections.push(section);
+    }
+}
+
+/// Descriptive document metadata.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Metadata {
+    /// Document title.
+    pub title: Option<String>,
+    /// Document author or creator.
+    pub author: Option<String>,
+    /// Subject or short description.
+    pub subject: Option<String>,
+    /// BCP-47 language tag (e.g. `"pt-BR"`, `"en-US"`).
+    pub language: Option<String>,
+    /// Keywords associated with the document.
+    pub keywords: Vec<String>,
+}
+
+impl Metadata {
+    /// Creates empty document metadata.
+    pub const fn new() -> Self {
+        Self {
+            title: None,
+            author: None,
+            subject: None,
+            language: None,
+            keywords: Vec::new(),
+        }
+    }
+}
+
+/// Page orientation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Orientation {
+    /// Vertical orientation (height >= width).
+    #[default]
+    Portrait,
+    /// Horizontal orientation (width >= height).
+    Landscape,
+}
+
+/// Page margins in typographic points.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Margins {
+    /// Top margin.
+    pub top: Pt,
+    /// Right margin.
+    pub right: Pt,
+    /// Bottom margin.
+    pub bottom: Pt,
+    /// Left margin.
+    pub left: Pt,
+}
+
+impl Margins {
+    /// Creates uniform margins on all four sides.
+    pub const fn uniform(margin: Pt) -> Self {
+        Self {
+            top: margin,
+            right: margin,
+            bottom: margin,
+            left: margin,
+        }
+    }
+
+    /// Standard 1-inch (`72 pt`) margins on all sides.
+    pub const fn standard() -> Self {
+        Self::uniform(Pt::new(72.0))
+    }
+}
+
+impl Default for Margins {
+    fn default() -> Self {
+        Self::standard()
+    }
+}
+
+/// Page geometry and margin configuration for a [`Section`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PageSetup {
+    /// Page width in typographic points.
+    pub width: Pt,
+    /// Page height in typographic points.
+    pub height: Pt,
+    /// Page orientation.
+    pub orientation: Orientation,
+    /// Page margins.
+    pub margins: Margins,
+}
+
+impl PageSetup {
+    /// Standard ISO A4 portrait page (`210 mm × 297 mm` ≈ `595.28 pt × 841.89 pt`).
+    pub fn a4() -> Self {
+        Self {
+            width: Pt::from_mm(210.0),
+            height: Pt::from_mm(297.0),
+            orientation: Orientation::Portrait,
+            margins: Margins::standard(),
+        }
+    }
+
+    /// Standard US Letter portrait page (`8.5 in × 11 in` = `612 pt × 792 pt`).
+    pub fn letter() -> Self {
+        Self {
+            width: Pt::from_inches(8.5),
+            height: Pt::from_inches(11.0),
+            orientation: Orientation::Portrait,
+            margins: Margins::standard(),
+        }
+    }
+
+    /// Converts this page setup to landscape orientation by swapping width and height
+    /// if currently portrait.
+    pub fn landscape(mut self) -> Self {
+        if self.height.0 > self.width.0 {
+            std::mem::swap(&mut self.width, &mut self.height);
+        }
+        self.orientation = Orientation::Landscape;
+        self
+    }
+
+    /// Replaces the page margins.
+    pub const fn with_margins(mut self, margins: Margins) -> Self {
+        self.margins = margins;
+        self
+    }
+
+    /// Returns the printable content width (`width - left - right`).
+    pub fn content_width(&self) -> Pt {
+        self.width - self.margins.left - self.margins.right
+    }
+
+    /// Returns the printable content height (`height - top - bottom`).
+    pub fn content_height(&self) -> Pt {
+        self.height - self.margins.top - self.margins.bottom
+    }
+}
+
+impl Default for PageSetup {
+    fn default() -> Self {
+        Self::a4()
+    }
+}
+
+/// Content container for a section header or footer.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct HeaderFooter {
+    /// Blocks rendered inside the header or footer area.
+    pub blocks: Vec<Block>,
+}
+
+impl HeaderFooter {
+    /// Creates an empty header or footer.
+    pub const fn new() -> Self {
+        Self { blocks: Vec::new() }
+    }
+
+    /// Appends a block to this header or footer.
+    pub fn push_block(&mut self, block: Block) {
+        self.blocks.push(block);
+    }
+}
+
+/// A document section with its own page setup, optional header/footer, and block flow.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Section {
+    /// Page dimensions and margins.
+    pub page_setup: PageSetup,
+    /// Optional running header.
+    pub header: Option<HeaderFooter>,
+    /// Optional running footer.
+    pub footer: Option<HeaderFooter>,
+    /// Ordered flow of blocks in this section.
+    pub blocks: Vec<Block>,
+}
+
+impl Section {
+    /// Creates an empty section with the given [`PageSetup`].
+    pub const fn new(page_setup: PageSetup) -> Self {
+        Self {
+            page_setup,
+            header: None,
+            footer: None,
+            blocks: Vec::new(),
+        }
+    }
+
+    /// Appends a [`Block`] to this section.
+    pub fn push_block(&mut self, block: Block) {
+        self.blocks.push(block);
+    }
+
+    /// Appends a [`Paragraph`] as a block to this section.
+    pub fn push_paragraph(&mut self, paragraph: Paragraph) {
+        self.blocks.push(Block::Paragraph(paragraph));
+    }
+
+    /// Appends a [`Table`] as a block to this section.
+    pub fn push_table(&mut self, table: Table) {
+        self.blocks.push(Block::Table(table));
+    }
+
+    /// Appends a [`List`] as a block to this section.
+    pub fn push_list(&mut self, list: List) {
+        self.blocks.push(Block::List(list));
+    }
+
+    /// Removes and returns the block at `index`, if in bounds.
+    pub fn remove_block(&mut self, index: usize) -> Option<Block> {
+        if index < self.blocks.len() {
+            Some(self.blocks.remove(index))
+        } else {
+            None
+        }
+    }
+}
+
+/// Block-level content element.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Block {
+    /// A text paragraph containing inline elements.
+    Paragraph(Paragraph),
+    /// A structured table of rows and cells.
+    Table(Table),
+    /// An ordered or unordered list.
+    List(List),
+    /// A standalone block-level image.
+    Image(ImageBlock),
+    /// An explicit page break.
+    PageBreak,
+}
+
+/// A paragraph block composed of [`Inline`] elements.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Paragraph {
+    /// Optional reference to a named style in [`Stylesheet`].
+    pub style_id: Option<StyleId>,
+    /// Direct paragraph-level formatting overrides.
+    pub style: ParagraphStyle,
+    /// Ordered inline elements.
+    pub inlines: Vec<Inline>,
+}
+
+impl Paragraph {
+    /// Creates an empty paragraph.
+    pub const fn new() -> Self {
+        Self {
+            style_id: None,
+            style: ParagraphStyle::new(),
+            inlines: Vec::new(),
+        }
+    }
+
+    /// Creates a paragraph containing a single plain [`TextRun`].
+    pub fn from_text(text: impl Into<String>) -> Self {
+        Self::new().with_run(TextRun::new(text))
+    }
+
+    /// Assigns a named style to this paragraph.
+    pub fn with_style_id(mut self, style_id: impl Into<StyleId>) -> Self {
+        self.style_id = Some(style_id.into());
+        self
+    }
+
+    /// Assigns direct paragraph formatting overrides.
+    pub fn with_style(mut self, style: ParagraphStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// Appends an [`Inline`] element and returns `self`.
+    pub fn with_inline(mut self, inline: Inline) -> Self {
+        self.inlines.push(inline);
+        self
+    }
+
+    /// Appends a [`TextRun`] and returns `self`.
+    pub fn with_run(mut self, run: TextRun) -> Self {
+        self.inlines.push(Inline::TextRun(run));
+        self
+    }
+
+    /// Appends a [`TextRun`] in place.
+    pub fn push_run(&mut self, run: TextRun) {
+        self.inlines.push(Inline::TextRun(run));
+    }
+}
+
+/// Inline element inside a [`Paragraph`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum Inline {
+    /// A styled run of text.
+    TextRun(TextRun),
+    /// An external hyperlink containing styled text runs.
+    Link(Link),
+    /// An inline image referencing a [`ResourceId`].
+    Image(InlineImage),
+    /// An explicit soft line break.
+    LineBreak(LineBreak),
+}
+
+/// A contiguous run of text with optional styling.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TextRun {
+    /// Text content of this run.
+    pub text: String,
+    /// Optional reference to a named character style in [`Stylesheet`].
+    pub style_id: Option<StyleId>,
+    /// Direct inline formatting overrides.
+    pub style: TextStyle,
+}
+
+impl TextRun {
+    /// Creates a new unstyled text run.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            style_id: None,
+            style: TextStyle::new(),
+        }
+    }
+
+    /// Assigns a named character style.
+    pub fn with_style_id(mut self, style_id: impl Into<StyleId>) -> Self {
+        self.style_id = Some(style_id.into());
+        self
+    }
+
+    /// Assigns direct inline text formatting.
+    pub fn with_style(mut self, style: TextStyle) -> Self {
+        self.style = style;
+        self
+    }
+}
+
+/// An external hyperlink inline element.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Link {
+    /// Destination URL.
+    pub target: String,
+    /// Optional tooltip or title.
+    pub tooltip: Option<String>,
+    /// Display runs inside the hyperlink.
+    pub runs: Vec<TextRun>,
+}
+
+impl Link {
+    /// Creates a hyperlink with a single display text run.
+    pub fn new(target: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            target: target.into(),
+            tooltip: None,
+            runs: vec![TextRun::new(label)],
+        }
+    }
+}
+
+/// An inline image referencing a resource in [`Resources`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct InlineImage {
+    /// Identifier of the image in [`Document::resources`].
+    pub resource_id: ResourceId,
+    /// Optional display width in points.
+    pub width: Option<Pt>,
+    /// Optional display height in points.
+    pub height: Option<Pt>,
+    /// Optional alternative text.
+    pub alt_text: Option<String>,
+}
+
+/// A standalone block-level image referencing a resource in [`Resources`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageBlock {
+    /// Identifier of the image in [`Document::resources`].
+    pub resource_id: ResourceId,
+    /// Optional display width in points.
+    pub width: Option<Pt>,
+    /// Optional display height in points.
+    pub height: Option<Pt>,
+    /// Optional alternative text.
+    pub alt_text: Option<String>,
+    /// Optional horizontal alignment.
+    pub alignment: Option<Alignment>,
+}
+
+/// An explicit line break within a paragraph.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LineBreak;
+
+/// A table block with rows and cells.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Table {
+    /// Optional named style identifier.
+    pub style_id: Option<StyleId>,
+    /// Direct table styling.
+    pub style: TableStyle,
+    /// Optional explicit column widths in points.
+    pub column_widths: Vec<Pt>,
+    /// Ordered table rows.
+    pub rows: Vec<TableRow>,
+}
+
+impl Table {
+    /// Creates an empty table.
+    pub const fn new() -> Self {
+        Self {
+            style_id: None,
+            style: TableStyle {
+                borders: Borders {
+                    top: None,
+                    right: None,
+                    bottom: None,
+                    left: None,
+                },
+                alignment: None,
+                cell_padding: None,
+            },
+            column_widths: Vec::new(),
+            rows: Vec::new(),
+        }
+    }
+
+    /// Appends a row to the table.
+    pub fn push_row(&mut self, row: TableRow) {
+        self.rows.push(row);
+    }
+}
+
+/// A single row within a [`Table`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TableRow {
+    /// Whether this row is a repeatable header row.
+    pub is_header: bool,
+    /// Cells belonging to this row.
+    pub cells: Vec<TableCell>,
+}
+
+impl TableRow {
+    /// Creates an empty non-header table row.
+    pub const fn new() -> Self {
+        Self {
+            is_header: false,
+            cells: Vec::new(),
+        }
+    }
+
+    /// Creates a header row from the given cells.
+    pub const fn header(cells: Vec<TableCell>) -> Self {
+        Self {
+            is_header: true,
+            cells,
+        }
+    }
+
+    /// Appends a cell to this row.
+    pub fn push_cell(&mut self, cell: TableCell) {
+        self.cells.push(cell);
+    }
+}
+
+/// A single cell within a [`TableRow`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableCell {
+    /// Number of columns spanned by this cell (must be `>= 1`).
+    pub col_span: u32,
+    /// Number of rows spanned by this cell (must be `>= 1`).
+    pub row_span: u32,
+    /// Optional explicit cell width in points.
+    pub width: Option<Pt>,
+    /// Optional cell-level borders.
+    pub borders: Option<Borders>,
+    /// Blocks contained inside this cell.
+    pub blocks: Vec<Block>,
+}
+
+impl Default for TableCell {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TableCell {
+    /// Creates an empty cell with `col_span = 1` and `row_span = 1`.
+    pub const fn new() -> Self {
+        Self {
+            col_span: 1,
+            row_span: 1,
+            width: None,
+            borders: None,
+            blocks: Vec::new(),
+        }
+    }
+
+    /// Creates a cell containing a single plain-text paragraph.
+    pub fn from_text(text: impl Into<String>) -> Self {
+        Self {
+            blocks: vec![Block::Paragraph(Paragraph::from_text(text))],
+            ..Self::new()
+        }
+    }
+
+    /// Sets the horizontal column span (`>= 1`).
+    pub const fn with_col_span(mut self, col_span: u32) -> Self {
+        self.col_span = col_span;
+        self
+    }
+
+    /// Sets the vertical row span (`>= 1`).
+    pub const fn with_row_span(mut self, row_span: u32) -> Self {
+        self.row_span = row_span;
+        self
+    }
+}
+
+/// Ordering kind of a [`List`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ListKind {
+    /// Numbered list (`1.`, `2.`, ...).
+    Ordered,
+    /// Bulleted list (`•`, ...).
+    Unordered,
+}
+
+/// A list block containing ordered or unordered items.
+#[derive(Debug, Clone, PartialEq)]
+pub struct List {
+    /// Ordered or unordered list kind.
+    pub kind: ListKind,
+    /// Optional named style identifier.
+    pub style_id: Option<StyleId>,
+    /// Items belonging to this list.
+    pub items: Vec<ListItem>,
+}
+
+impl List {
+    /// Creates an empty list of the given [`ListKind`].
+    pub const fn new(kind: ListKind) -> Self {
+        Self {
+            kind,
+            style_id: None,
+            items: Vec::new(),
+        }
+    }
+
+    /// Appends a [`ListItem`] to the list.
+    pub fn push_item(&mut self, item: ListItem) {
+        self.items.push(item);
+    }
+}
+
+/// A single item within a [`List`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListItem {
+    /// Zero-based nesting level.
+    pub level: u8,
+    /// Blocks contained inside this list item.
+    pub blocks: Vec<Block>,
+}
+
+impl ListItem {
+    /// Creates a top-level list item containing a single plain-text paragraph.
+    pub fn from_text(text: impl Into<String>) -> Self {
+        Self {
+            level: 0,
+            blocks: vec![Block::Paragraph(Paragraph::from_text(text))],
+        }
+    }
+
+    /// Sets the zero-based nesting level.
+    pub const fn with_level(mut self, level: u8) -> Self {
+        self.level = level;
+        self
+    }
+}

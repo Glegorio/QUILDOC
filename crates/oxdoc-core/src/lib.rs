@@ -1,0 +1,30 @@
+//! `oxdoc-core` — Format-independent Document IR, styling, diagnostics, and I/O contracts.
+//!
+//! This crate defines the semantic core shared by all `oxdoc` parsers, layout
+//! engines, and export backends. It has zero mandatory external dependencies
+//! and forbids `unsafe` code.
+
+pub mod builder;
+pub mod diagnostic;
+pub mod error;
+pub mod io;
+pub mod ir;
+pub mod ops;
+pub mod resource;
+pub mod style;
+pub mod units;
+
+pub use diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLevel, Diagnostics};
+pub use error::CoreError;
+pub use io::{DocumentReader, DocumentWriter, ReadOutput};
+pub use ir::{
+    Block, Document, HeaderFooter, ImageBlock, Inline, InlineImage, LineBreak, Link, List,
+    ListItem, ListKind, Margins, Metadata, Orientation, PageSetup, Paragraph, Section, Table,
+    TableCell, TableRow, TextRun,
+};
+pub use resource::{ImageFormat, ImageResource, ResourceId, Resources};
+pub use style::{
+    Alignment, Border, Borders, Color, ParagraphStyle, ResolvedParagraphStyle, ResolvedTextStyle,
+    Style, StyleId, Stylesheet, TableStyle, TextStyle, UnderlineStyle,
+};
+pub use units::Pt;

@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/oxdoc-core",
+    "crates/oxdoc-ooxml",
+    "crates/oxdoc-layout",
+    "crates/oxdoc-pdf",
+    "crates/oxdoc",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Glegorio/OXDOC"
+keywords = ["docx", "xlsx", "pdf", "ooxml", "document"]
+categories = ["encoding", "parsing", "text-processing"]
+
+[workspace.dependencies]
+oxdoc-core = { path = "crates/oxdoc-core", version = "0.1.0" }
+oxdoc-ooxml = { path = "crates/oxdoc-ooxml", version = "0.1.0" }
+oxdoc-layout = { path = "crates/oxdoc-layout", version = "0.1.0" }
+oxdoc-pdf = { path = "crates/oxdoc-pdf", version = "0.1.0" }
+quick-xml = "0.37"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+ttf-parser = "0.25"
+pdf-writer = "0.12"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+png = "0.17"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+return_self_not_must_use = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
