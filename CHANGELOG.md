@@ -4,6 +4,11 @@ Todas as alterações relevantes do projeto `quildoc` são documentadas neste ar
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-17
+
+### Changed
+- Bump da versão do workspace para `0.1.2` para publicação automatizada via GitHub Actions (`release.yml`).
+
 ## [0.1.1] - 2026-12-17
 
 ### Security

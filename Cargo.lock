@@ -192,7 +192,7 @@ dependencies = [
 
 [[package]]
 name = "quildoc"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "quildoc-ir",
  "quildoc-layout",
@@ -203,11 +203,11 @@ dependencies = [
 
 [[package]]
 name = "quildoc-ir"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "quildoc-layout"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "quildoc-ir",
  "ttf-parser",
@@ -215,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "quildoc-ooxml"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "quick-xml",
  "quildoc-ir",
@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "quildoc-pdf"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "pdf-writer",
