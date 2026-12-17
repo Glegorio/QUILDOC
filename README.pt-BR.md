@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="quildoc" width="520" />
+<img src="assets/quildoc-banner.svg" alt="quildoc" width="640" />
 
 <br />
 
