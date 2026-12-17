@@ -1,4 +1,4 @@
-<svg width="704" height="168" viewBox="0 0 704 168" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg width="896" height="168" viewBox="0 0 896 168" fill="none" xmlns="http://www.w3.org/2000/svg">
   <g fill="#D8B4FE" stroke="#D8B4FE" stroke-width="2" stroke-linecap="square">
     <rect x="32" y="0" width="16" height="28" stroke="none"/>
     <rect x="48" y="0" width="16" height="28" stroke="none"/>
@@ -10,30 +10,36 @@
     <rect x="160" y="0" width="16" height="28" stroke="none"/>
     <rect x="176" y="0" width="16" height="28" stroke="none"/>
     <path d="M192 11 H203 V28 M192 17 H197 V28" fill="none"/>
-    <rect x="240" y="0" width="16" height="28" stroke="none"/>
     <rect x="256" y="0" width="16" height="28" stroke="none"/>
-    <path d="M272 11 H283 V28 M272 17 H277 V28" fill="none"/>
-    <rect x="288" y="0" width="16" height="28" stroke="none"/>
+    <rect x="272" y="0" width="16" height="28" stroke="none"/>
+    <path d="M288 11 H299 V28 M288 17 H293 V28" fill="none"/>
     <rect x="304" y="0" width="16" height="28" stroke="none"/>
     <rect x="320" y="0" width="16" height="28" stroke="none"/>
-    <rect x="336" y="0" width="16" height="28" stroke="none"/>
+    <path d="M336 11 H347 V28 M336 17 H341 V28" fill="none"/>
     <rect x="352" y="0" width="16" height="28" stroke="none"/>
     <rect x="368" y="0" width="16" height="28" stroke="none"/>
     <path d="M384 11 H395 V28 M384 17 H389 V28" fill="none"/>
-    <rect x="432" y="0" width="16" height="28" stroke="none"/>
-    <rect x="448" y="0" width="16" height="28" stroke="none"/>
-    <rect x="464" y="0" width="16" height="28" stroke="none"/>
     <rect x="480" y="0" width="16" height="28" stroke="none"/>
     <rect x="496" y="0" width="16" height="28" stroke="none"/>
     <rect x="512" y="0" width="16" height="28" stroke="none"/>
-    <path d="M528 11 H539 V28 M528 17 H533 V28" fill="none"/>
-    <rect x="576" y="0" width="16" height="28" stroke="none"/>
-    <rect x="592" y="0" width="16" height="28" stroke="none"/>
-    <rect x="608" y="0" width="16" height="28" stroke="none"/>
+    <rect x="528" y="0" width="16" height="28" stroke="none"/>
+    <rect x="544" y="0" width="16" height="28" stroke="none"/>
+    <rect x="560" y="0" width="16" height="28" stroke="none"/>
+    <path d="M576 11 H587 V28 M576 17 H581 V28" fill="none"/>
     <rect x="624" y="0" width="16" height="28" stroke="none"/>
     <rect x="640" y="0" width="16" height="28" stroke="none"/>
     <rect x="656" y="0" width="16" height="28" stroke="none"/>
-    <path d="M672 11 H683 V28 M672 17 H677 V28" fill="none"/>
+    <rect x="672" y="0" width="16" height="28" stroke="none"/>
+    <rect x="688" y="0" width="16" height="28" stroke="none"/>
+    <rect x="704" y="0" width="16" height="28" stroke="none"/>
+    <path d="M720 11 H731 V28 M720 17 H725 V28" fill="none"/>
+    <rect x="768" y="0" width="16" height="28" stroke="none"/>
+    <rect x="784" y="0" width="16" height="28" stroke="none"/>
+    <rect x="800" y="0" width="16" height="28" stroke="none"/>
+    <rect x="816" y="0" width="16" height="28" stroke="none"/>
+    <rect x="832" y="0" width="16" height="28" stroke="none"/>
+    <rect x="848" y="0" width="16" height="28" stroke="none"/>
+    <path d="M864 11 H875 V28 M864 17 H869 V28" fill="none"/>
   </g>
   <g fill="#D8B4FE" stroke="#D8B4FE" stroke-width="2" stroke-linecap="square">
     <rect x="16" y="28" width="16" height="28" stroke="none"/>
@@ -45,39 +51,43 @@
     <rect x="112" y="28" width="16" height="28" stroke="none"/>
     <rect x="128" y="28" width="16" height="28" stroke="none"/>
     <path d="M144 39 H155 V56 M144 45 H149 V56" fill="none"/>
-    <path d="M165 28 V45 H176 M171 28 V39 H176" fill="none"/>
+    <rect x="160" y="28" width="16" height="28" stroke="none"/>
     <rect x="176" y="28" width="16" height="28" stroke="none"/>
-    <rect x="192" y="28" width="16" height="28" stroke="none"/>
-    <path d="M208 39 H219 V56 M208 45 H213 V56" fill="none"/>
-    <rect x="224" y="28" width="16" height="28" stroke="none"/>
-    <rect x="240" y="28" width="16" height="28" stroke="none"/>
-    <path d="M272 39 H261 V56 M272 45 H267 V56" fill="none"/>
-    <path d="M283 28 V45 H272 M277 28 V39 H272" fill="none"/>
-    <rect x="288" y="28" width="16" height="28" stroke="none"/>
+    <path d="M197 28 V56 M203 28 V56" fill="none"/>
+    <rect x="256" y="28" width="16" height="28" stroke="none"/>
+    <rect x="272" y="28" width="16" height="28" stroke="none"/>
+    <path d="M293 28 V56 M299 28 V56" fill="none"/>
     <rect x="304" y="28" width="16" height="28" stroke="none"/>
-    <path d="M336 39 H325 V56 M336 45 H331 V56" fill="none"/>
-    <path d="M336 39 H352 M336 45 H352" fill="none"/>
-    <path d="M352 39 H368 M352 45 H368" fill="none"/>
+    <rect x="320" y="28" width="16" height="28" stroke="none"/>
+    <path d="M341 28 V56 M347 28 V56" fill="none"/>
+    <rect x="352" y="28" width="16" height="28" stroke="none"/>
     <rect x="368" y="28" width="16" height="28" stroke="none"/>
-    <rect x="384" y="28" width="16" height="28" stroke="none"/>
-    <path d="M400 39 H411 V56 M400 45 H405 V56" fill="none"/>
-    <rect x="416" y="28" width="16" height="28" stroke="none"/>
-    <rect x="432" y="28" width="16" height="28" stroke="none"/>
-    <path d="M464 39 H453 V56 M464 45 H459 V56" fill="none"/>
-    <path d="M464 39 H480 M464 45 H480" fill="none"/>
-    <path d="M480 39 H496 M480 45 H496" fill="none"/>
-    <path d="M496 39 H512 M496 45 H512" fill="none"/>
-    <rect x="512" y="28" width="16" height="28" stroke="none"/>
-    <rect x="528" y="28" width="16" height="28" stroke="none"/>
-    <path d="M544 39 H555 V56 M544 45 H549 V56" fill="none"/>
+    <path d="M389 28 V56 M395 28 V56" fill="none"/>
+    <rect x="480" y="28" width="16" height="28" stroke="none"/>
+    <rect x="496" y="28" width="16" height="28" stroke="none"/>
+    <path d="M528 39 H517 V56 M528 45 H523 V56" fill="none"/>
+    <path d="M528 39 H544 M528 45 H544" fill="none"/>
+    <path d="M544 39 H560 M544 45 H560" fill="none"/>
     <rect x="560" y="28" width="16" height="28" stroke="none"/>
     <rect x="576" y="28" width="16" height="28" stroke="none"/>
-    <path d="M608 39 H597 V56 M608 45 H603 V56" fill="none"/>
-    <path d="M608 39 H624 M608 45 H624" fill="none"/>
-    <path d="M624 39 H640 M624 45 H640" fill="none"/>
-    <path d="M640 39 H656 M640 45 H656" fill="none"/>
+    <path d="M592 39 H603 V56 M592 45 H597 V56" fill="none"/>
+    <rect x="608" y="28" width="16" height="28" stroke="none"/>
+    <rect x="624" y="28" width="16" height="28" stroke="none"/>
+    <path d="M656 39 H645 V56 M656 45 H651 V56" fill="none"/>
     <path d="M656 39 H672 M656 45 H672" fill="none"/>
-    <path d="M683 28 V45 H672 M677 28 V39 H672" fill="none"/>
+    <path d="M672 39 H688 M672 45 H688" fill="none"/>
+    <path d="M688 39 H704 M688 45 H704" fill="none"/>
+    <rect x="704" y="28" width="16" height="28" stroke="none"/>
+    <rect x="720" y="28" width="16" height="28" stroke="none"/>
+    <path d="M736 39 H747 V56 M736 45 H741 V56" fill="none"/>
+    <rect x="752" y="28" width="16" height="28" stroke="none"/>
+    <rect x="768" y="28" width="16" height="28" stroke="none"/>
+    <path d="M800 39 H789 V56 M800 45 H795 V56" fill="none"/>
+    <path d="M800 39 H816 M800 45 H816" fill="none"/>
+    <path d="M816 39 H832 M816 45 H832" fill="none"/>
+    <path d="M832 39 H848 M832 45 H848" fill="none"/>
+    <path d="M848 39 H864 M848 45 H864" fill="none"/>
+    <path d="M875 28 V45 H864 M869 28 V39 H864" fill="none"/>
   </g>
   <g fill="#A855F7" stroke="#A855F7" stroke-width="2" stroke-linecap="square">
     <rect x="16" y="56" width="16" height="28" stroke="none"/>
@@ -86,56 +96,70 @@
     <rect x="112" y="56" width="16" height="28" stroke="none"/>
     <rect x="128" y="56" width="16" height="28" stroke="none"/>
     <path d="M149 56 V84 M155 56 V84" fill="none"/>
-    <path d="M181 56 V73 H192 M187 56 V67 H192" fill="none"/>
-    <rect x="192" y="56" width="16" height="28" stroke="none"/>
-    <rect x="208" y="56" width="16" height="28" stroke="none"/>
-    <rect x="224" y="56" width="16" height="28" stroke="none"/>
-    <path d="M256 67 H245 V84 M256 73 H251 V84" fill="none"/>
-    <path d="M267 56 V73 H256 M261 56 V67 H256" fill="none"/>
-    <rect x="288" y="56" width="16" height="28" stroke="none"/>
+    <rect x="160" y="56" width="16" height="28" stroke="none"/>
+    <rect x="176" y="56" width="16" height="28" stroke="none"/>
+    <path d="M197 56 V84 M203 56 V84" fill="none"/>
+    <rect x="256" y="56" width="16" height="28" stroke="none"/>
+    <rect x="272" y="56" width="16" height="28" stroke="none"/>
+    <path d="M293 56 V84 M299 56 V84" fill="none"/>
     <rect x="304" y="56" width="16" height="28" stroke="none"/>
-    <path d="M325 56 V84 M331 56 V84" fill="none"/>
+    <rect x="320" y="56" width="16" height="28" stroke="none"/>
+    <path d="M341 56 V84 M347 56 V84" fill="none"/>
+    <rect x="352" y="56" width="16" height="28" stroke="none"/>
     <rect x="368" y="56" width="16" height="28" stroke="none"/>
-    <rect x="384" y="56" width="16" height="28" stroke="none"/>
-    <path d="M405 56 V84 M411 56 V84" fill="none"/>
-    <rect x="416" y="56" width="16" height="28" stroke="none"/>
-    <rect x="432" y="56" width="16" height="28" stroke="none"/>
-    <path d="M453 56 V84 M459 56 V84" fill="none"/>
-    <rect x="512" y="56" width="16" height="28" stroke="none"/>
-    <rect x="528" y="56" width="16" height="28" stroke="none"/>
-    <path d="M549 56 V84 M555 56 V84" fill="none"/>
+    <path d="M389 56 V84 M395 56 V84" fill="none"/>
+    <rect x="480" y="56" width="16" height="28" stroke="none"/>
+    <rect x="496" y="56" width="16" height="28" stroke="none"/>
+    <path d="M517 56 V84 M523 56 V84" fill="none"/>
     <rect x="560" y="56" width="16" height="28" stroke="none"/>
     <rect x="576" y="56" width="16" height="28" stroke="none"/>
     <path d="M597 56 V84 M603 56 V84" fill="none"/>
+    <rect x="608" y="56" width="16" height="28" stroke="none"/>
+    <rect x="624" y="56" width="16" height="28" stroke="none"/>
+    <path d="M645 56 V84 M651 56 V84" fill="none"/>
+    <rect x="704" y="56" width="16" height="28" stroke="none"/>
+    <rect x="720" y="56" width="16" height="28" stroke="none"/>
+    <path d="M741 56 V84 M747 56 V84" fill="none"/>
+    <rect x="752" y="56" width="16" height="28" stroke="none"/>
+    <rect x="768" y="56" width="16" height="28" stroke="none"/>
+    <path d="M789 56 V84 M795 56 V84" fill="none"/>
   </g>
   <g fill="#A855F7" stroke="#A855F7" stroke-width="2" stroke-linecap="square">
     <rect x="16" y="84" width="16" height="28" stroke="none"/>
     <rect x="32" y="84" width="16" height="28" stroke="none"/>
     <path d="M53 84 V112 M59 84 V112" fill="none"/>
+    <rect x="64" y="98" width="16" height="14" stroke="none"/>
+    <rect x="80" y="98" width="16" height="14" stroke="none"/>
     <rect x="112" y="84" width="16" height="28" stroke="none"/>
     <rect x="128" y="84" width="16" height="28" stroke="none"/>
     <path d="M149 84 V112 M155 84 V112" fill="none"/>
+    <rect x="160" y="84" width="16" height="28" stroke="none"/>
     <rect x="176" y="84" width="16" height="28" stroke="none"/>
-    <rect x="192" y="84" width="16" height="28" stroke="none"/>
-    <path d="M224 95 H213 V112 M224 101 H219 V112" fill="none"/>
-    <rect x="224" y="84" width="16" height="28" stroke="none"/>
-    <rect x="240" y="84" width="16" height="28" stroke="none"/>
-    <path d="M256 95 H267 V112 M256 101 H261 V112" fill="none"/>
-    <rect x="288" y="84" width="16" height="28" stroke="none"/>
+    <path d="M197 84 V112 M203 84 V112" fill="none"/>
+    <rect x="256" y="84" width="16" height="28" stroke="none"/>
+    <rect x="272" y="84" width="16" height="28" stroke="none"/>
+    <path d="M293 84 V112 M299 84 V112" fill="none"/>
     <rect x="304" y="84" width="16" height="28" stroke="none"/>
-    <path d="M325 84 V112 M331 84 V112" fill="none"/>
+    <rect x="320" y="84" width="16" height="28" stroke="none"/>
+    <path d="M341 84 V112 M347 84 V112" fill="none"/>
+    <rect x="352" y="84" width="16" height="28" stroke="none"/>
     <rect x="368" y="84" width="16" height="28" stroke="none"/>
-    <rect x="384" y="84" width="16" height="28" stroke="none"/>
-    <path d="M405 84 V112 M411 84 V112" fill="none"/>
-    <rect x="416" y="84" width="16" height="28" stroke="none"/>
-    <rect x="432" y="84" width="16" height="28" stroke="none"/>
-    <path d="M453 84 V112 M459 84 V112" fill="none"/>
-    <rect x="512" y="84" width="16" height="28" stroke="none"/>
-    <rect x="528" y="84" width="16" height="28" stroke="none"/>
-    <path d="M549 84 V112 M555 84 V112" fill="none"/>
+    <path d="M389 84 V112 M395 84 V112" fill="none"/>
+    <rect x="480" y="84" width="16" height="28" stroke="none"/>
+    <rect x="496" y="84" width="16" height="28" stroke="none"/>
+    <path d="M517 84 V112 M523 84 V112" fill="none"/>
     <rect x="560" y="84" width="16" height="28" stroke="none"/>
     <rect x="576" y="84" width="16" height="28" stroke="none"/>
     <path d="M597 84 V112 M603 84 V112" fill="none"/>
+    <rect x="608" y="84" width="16" height="28" stroke="none"/>
+    <rect x="624" y="84" width="16" height="28" stroke="none"/>
+    <path d="M645 84 V112 M651 84 V112" fill="none"/>
+    <rect x="704" y="84" width="16" height="28" stroke="none"/>
+    <rect x="720" y="84" width="16" height="28" stroke="none"/>
+    <path d="M741 84 V112 M747 84 V112" fill="none"/>
+    <rect x="752" y="84" width="16" height="28" stroke="none"/>
+    <rect x="768" y="84" width="16" height="28" stroke="none"/>
+    <path d="M789 84 V112 M795 84 V112" fill="none"/>
   </g>
   <g fill="#7C3AED" stroke="#7C3AED" stroke-width="2" stroke-linecap="square">
     <path d="M21 112 V129 H32 M27 112 V123 H32" fill="none"/>
@@ -147,73 +171,98 @@
     <rect x="112" y="112" width="16" height="28" stroke="none"/>
     <path d="M144 123 H133 V140 M144 129 H139 V140" fill="none"/>
     <path d="M155 112 V129 H144 M149 112 V123 H144" fill="none"/>
-    <rect x="160" y="112" width="16" height="28" stroke="none"/>
+    <path d="M165 112 V129 H176 M171 112 V123 H176" fill="none"/>
     <rect x="176" y="112" width="16" height="28" stroke="none"/>
-    <path d="M208 123 H197 V140 M208 129 H203 V140" fill="none"/>
-    <path d="M219 112 V129 H208 M213 112 V123 H208" fill="none"/>
+    <rect x="192" y="112" width="16" height="28" stroke="none"/>
+    <rect x="208" y="112" width="16" height="28" stroke="none"/>
+    <rect x="224" y="112" width="16" height="28" stroke="none"/>
     <rect x="240" y="112" width="16" height="28" stroke="none"/>
     <rect x="256" y="112" width="16" height="28" stroke="none"/>
-    <path d="M272 123 H283 V140 M272 129 H277 V140" fill="none"/>
-    <rect x="288" y="112" width="16" height="28" stroke="none"/>
+    <path d="M288 123 H277 V140 M288 129 H283 V140" fill="none"/>
+    <path d="M299 112 V129 H288 M293 112 V123 H288" fill="none"/>
     <rect x="304" y="112" width="16" height="28" stroke="none"/>
     <rect x="320" y="112" width="16" height="28" stroke="none"/>
-    <rect x="336" y="112" width="16" height="28" stroke="none"/>
+    <path d="M341 112 V140 M347 112 V140" fill="none"/>
     <rect x="352" y="112" width="16" height="28" stroke="none"/>
     <rect x="368" y="112" width="16" height="28" stroke="none"/>
-    <path d="M400 123 H389 V140 M400 129 H395 V140" fill="none"/>
-    <path d="M411 112 V129 H400 M405 112 V123 H400" fill="none"/>
-    <path d="M421 112 V129 H432 M427 112 V123 H432" fill="none"/>
+    <rect x="384" y="112" width="16" height="28" stroke="none"/>
+    <rect x="400" y="112" width="16" height="28" stroke="none"/>
+    <rect x="416" y="112" width="16" height="28" stroke="none"/>
     <rect x="432" y="112" width="16" height="28" stroke="none"/>
     <rect x="448" y="112" width="16" height="28" stroke="none"/>
-    <rect x="464" y="112" width="16" height="28" stroke="none"/>
+    <path d="M464 123 H475 V140 M464 129 H469 V140" fill="none"/>
     <rect x="480" y="112" width="16" height="28" stroke="none"/>
     <rect x="496" y="112" width="16" height="28" stroke="none"/>
     <rect x="512" y="112" width="16" height="28" stroke="none"/>
-    <path d="M544 123 H533 V140 M544 129 H539 V140" fill="none"/>
-    <path d="M555 112 V129 H544 M549 112 V123 H544" fill="none"/>
-    <path d="M565 112 V129 H576 M571 112 V123 H576" fill="none"/>
-    <rect x="576" y="112" width="16" height="28" stroke="none"/>
-    <rect x="592" y="112" width="16" height="28" stroke="none"/>
-    <rect x="608" y="112" width="16" height="28" stroke="none"/>
+    <rect x="528" y="112" width="16" height="28" stroke="none"/>
+    <rect x="544" y="112" width="16" height="28" stroke="none"/>
+    <rect x="560" y="112" width="16" height="28" stroke="none"/>
+    <path d="M592 123 H581 V140 M592 129 H587 V140" fill="none"/>
+    <path d="M603 112 V129 H592 M597 112 V123 H592" fill="none"/>
+    <path d="M613 112 V129 H624 M619 112 V123 H624" fill="none"/>
     <rect x="624" y="112" width="16" height="28" stroke="none"/>
     <rect x="640" y="112" width="16" height="28" stroke="none"/>
     <rect x="656" y="112" width="16" height="28" stroke="none"/>
-    <path d="M672 123 H683 V140 M672 129 H677 V140" fill="none"/>
+    <rect x="672" y="112" width="16" height="28" stroke="none"/>
+    <rect x="688" y="112" width="16" height="28" stroke="none"/>
+    <rect x="704" y="112" width="16" height="28" stroke="none"/>
+    <path d="M736 123 H725 V140 M736 129 H731 V140" fill="none"/>
+    <path d="M747 112 V129 H736 M741 112 V123 H736" fill="none"/>
+    <path d="M757 112 V129 H768 M763 112 V123 H768" fill="none"/>
+    <rect x="768" y="112" width="16" height="28" stroke="none"/>
+    <rect x="784" y="112" width="16" height="28" stroke="none"/>
+    <rect x="800" y="112" width="16" height="28" stroke="none"/>
+    <rect x="816" y="112" width="16" height="28" stroke="none"/>
+    <rect x="832" y="112" width="16" height="28" stroke="none"/>
+    <rect x="848" y="112" width="16" height="28" stroke="none"/>
+    <path d="M864 123 H875 V140 M864 129 H869 V140" fill="none"/>
   </g>
   <g fill="#6D28D9" stroke="#6D28D9" stroke-width="2" stroke-linecap="square">
     <path d="M37 140 V157 H48 M43 140 V151 H48" fill="none"/>
     <path d="M48 151 H64 M48 157 H64" fill="none"/>
     <path d="M64 151 H80 M64 157 H80" fill="none"/>
-    <path d="M80 151 H96 M80 157 H96" fill="none"/>
-    <path d="M96 151 H112 M96 157 H112" fill="none"/>
+    <rect x="80" y="140" width="16" height="14" stroke="none"/>
+    <rect x="96" y="140" width="16" height="14" stroke="none"/>
     <path d="M112 151 H128 M112 157 H128" fill="none"/>
     <path d="M139 140 V157 H128 M133 140 V151 H128" fill="none"/>
-    <path d="M165 140 V157 H176 M171 140 V151 H176" fill="none"/>
-    <path d="M176 151 H192 M176 157 H192" fill="none"/>
-    <path d="M203 140 V157 H192 M197 140 V151 H192" fill="none"/>
-    <path d="M245 140 V157 H256 M251 140 V151 H256" fill="none"/>
+    <path d="M181 140 V157 H192 M187 140 V151 H192" fill="none"/>
+    <path d="M192 151 H208 M192 157 H208" fill="none"/>
+    <path d="M208 151 H224 M208 157 H224" fill="none"/>
+    <path d="M224 151 H240 M224 157 H240" fill="none"/>
+    <path d="M240 151 H256 M240 157 H256" fill="none"/>
     <path d="M256 151 H272 M256 157 H272" fill="none"/>
     <path d="M283 140 V157 H272 M277 140 V151 H272" fill="none"/>
-    <path d="M293 140 V157 H304 M299 140 V151 H304" fill="none"/>
-    <path d="M304 151 H320 M304 157 H320" fill="none"/>
+    <path d="M309 140 V157 H320 M315 140 V151 H320" fill="none"/>
     <path d="M320 151 H336 M320 157 H336" fill="none"/>
-    <path d="M336 151 H352 M336 157 H352" fill="none"/>
-    <path d="M352 151 H368 M352 157 H368" fill="none"/>
+    <path d="M347 140 V157 H336 M341 140 V151 H336" fill="none"/>
+    <path d="M357 140 V157 H368 M363 140 V151 H368" fill="none"/>
     <path d="M368 151 H384 M368 157 H384" fill="none"/>
-    <path d="M395 140 V157 H384 M389 140 V151 H384" fill="none"/>
-    <path d="M437 140 V157 H448 M443 140 V151 H448" fill="none"/>
+    <path d="M384 151 H400 M384 157 H400" fill="none"/>
+    <path d="M400 151 H416 M400 157 H416" fill="none"/>
+    <path d="M416 151 H432 M416 157 H432" fill="none"/>
+    <path d="M432 151 H448 M432 157 H448" fill="none"/>
     <path d="M448 151 H464 M448 157 H464" fill="none"/>
-    <path d="M464 151 H480 M464 157 H480" fill="none"/>
-    <path d="M480 151 H496 M480 157 H496" fill="none"/>
+    <path d="M475 140 V157 H464 M469 140 V151 H464" fill="none"/>
+    <path d="M485 140 V157 H496 M491 140 V151 H496" fill="none"/>
     <path d="M496 151 H512 M496 157 H512" fill="none"/>
     <path d="M512 151 H528 M512 157 H528" fill="none"/>
-    <path d="M539 140 V157 H528 M533 140 V151 H528" fill="none"/>
-    <path d="M581 140 V157 H592 M587 140 V151 H592" fill="none"/>
-    <path d="M592 151 H608 M592 157 H608" fill="none"/>
-    <path d="M608 151 H624 M608 157 H624" fill="none"/>
-    <path d="M624 151 H640 M624 157 H640" fill="none"/>
+    <path d="M528 151 H544 M528 157 H544" fill="none"/>
+    <path d="M544 151 H560 M544 157 H560" fill="none"/>
+    <path d="M560 151 H576 M560 157 H576" fill="none"/>
+    <path d="M587 140 V157 H576 M581 140 V151 H576" fill="none"/>
+    <path d="M629 140 V157 H640 M635 140 V151 H640" fill="none"/>
     <path d="M640 151 H656 M640 157 H656" fill="none"/>
     <path d="M656 151 H672 M656 157 H672" fill="none"/>
-    <path d="M683 140 V157 H672 M677 140 V151 H672" fill="none"/>
+    <path d="M672 151 H688 M672 157 H688" fill="none"/>
+    <path d="M688 151 H704 M688 157 H704" fill="none"/>
+    <path d="M704 151 H720 M704 157 H720" fill="none"/>
+    <path d="M731 140 V157 H720 M725 140 V151 H720" fill="none"/>
+    <path d="M773 140 V157 H784 M779 140 V151 H784" fill="none"/>
+    <path d="M784 151 H800 M784 157 H800" fill="none"/>
+    <path d="M800 151 H816 M800 157 H816" fill="none"/>
+    <path d="M816 151 H832 M816 157 H832" fill="none"/>
+    <path d="M832 151 H848 M832 157 H848" fill="none"/>
+    <path d="M848 151 H864 M848 157 H864" fill="none"/>
+    <path d="M875 140 V157 H864 M869 140 V151 H864" fill="none"/>
   </g>
 </svg>

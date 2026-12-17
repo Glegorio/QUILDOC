@@ -47,19 +47,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo check -p oxdoc --no-default-features
-      - run: cargo check -p oxdoc --no-default-features --features docx
-      - run: cargo check -p oxdoc --no-default-features --features xlsx
-      - run: cargo check -p oxdoc --no-default-features --features pdf
-      - run: cargo check -p oxdoc --all-features
+      - run: cargo check -p quildoc --no-default-features
+      - run: cargo check -p quildoc --no-default-features --features docx
+      - run: cargo check -p quildoc --no-default-features --features xlsx
+      - run: cargo check -p quildoc --no-default-features --features pdf
+      - run: cargo check -p quildoc --all-features
 
   wasm:
-    name: WASM Check (oxdoc-ir)
+    name: WASM Check (quildoc-ir)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-      - run: cargo check -p oxdoc-ir --target wasm32-unknown-unknown
-      - run: cargo check -p oxdoc --no-default-features --target wasm32-unknown-unknown
+      - run: cargo check -p quildoc-ir --target wasm32-unknown-unknown
+      - run: cargo check -p quildoc --no-default-features --target wasm32-unknown-unknown

@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/oxdoc-ir",
-    "crates/oxdoc-ooxml",
-    "crates/oxdoc-layout",
-    "crates/oxdoc-pdf",
-    "crates/oxdoc",
+    "crates/quildoc-ir",
+    "crates/quildoc-ooxml",
+    "crates/quildoc-layout",
+    "crates/quildoc-pdf",
+    "crates/quildoc",
 ]
 
 [workspace.package]
@@ -13,15 +13,15 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/Glegorio/OXDOC"
+repository = "https://github.com/Glegorio/quildoc"
 keywords = ["docx", "xlsx", "pdf", "ooxml", "document"]
 categories = ["encoding", "parsing", "text-processing"]
 
 [workspace.dependencies]
-oxdoc-ir = { path = "crates/oxdoc-ir", version = "0.1.0" }
-oxdoc-ooxml = { path = "crates/oxdoc-ooxml", version = "0.1.0" }
-oxdoc-layout = { path = "crates/oxdoc-layout", version = "0.1.0" }
-oxdoc-pdf = { path = "crates/oxdoc-pdf", version = "0.1.0" }
+quildoc-ir = { path = "crates/quildoc-ir", version = "0.1.0" }
+quildoc-ooxml = { path = "crates/quildoc-ooxml", version = "0.1.0" }
+quildoc-layout = { path = "crates/quildoc-layout", version = "0.1.0" }
+quildoc-pdf = { path = "crates/quildoc-pdf", version = "0.1.0" }
 quick-xml = "0.37"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 ttf-parser = "0.25"

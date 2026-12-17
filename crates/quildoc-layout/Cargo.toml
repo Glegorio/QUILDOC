@@ -1,0 +1,17 @@
+[package]
+name = "quildoc-layout"
+description = "Format-independent typography, block layout, and pagination engine for quildoc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+quildoc-ir.workspace = true
+ttf-parser.workspace = true
+
+[lints]
+workspace = true

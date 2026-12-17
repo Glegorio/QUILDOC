@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="oxdoc" width="520" />
+<img src="assets/banner.svg" alt="quildoc" width="520" />
 
 <br />
 
@@ -31,43 +31,43 @@
 
 ## Overview
 
-`oxdoc` is a modular, pure-Rust library for reading, creating, manipulating, and converting **DOCX**, **XLSX**, and **PDF** documents.
+`quildoc` is a modular, pure-Rust library for reading, creating, manipulating, and converting **DOCX**, **XLSX**, and **PDF** documents.
 
-All formats converge on a format-independent semantic model (**Document IR**) in `oxdoc-ir`. The entire workspace enforces `#![forbid(unsafe_code)]`, has zero mandatory C/C++ native dependencies, and does not invoke external binaries such as LibreOffice or Microsoft Office.
+All formats converge on a format-independent semantic model (**Document IR**) in `quildoc-ir`. The entire workspace enforces `#![forbid(unsafe_code)]`, has zero mandatory C/C++ native dependencies, and does not invoke external binaries such as LibreOffice or Microsoft Office.
 
 ### Supported Capabilities
 
 | Domain | Implemented Scope |
 |---|---|
-| **Document IR (`oxdoc-ir`)** | Value-owned `Send + Sync` tree (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); typographic point (`Pt`) unit conversions (inches, mm, twips, half-points, EMUs); deterministic 4-level style inheritance with cycle detection; `Arc<[u8]>` binary resource registry; fluent builder API; structural validation (`validate` / `validate_all`); `summary()` debug view. |
-| **DOCX (`oxdoc-ooxml`, feature `docx`)** | Secure OPC/ZIP reader (`DocxReader`) and writer (`DocxWriter`) supporting metadata (`core.xml`), named styles and inheritance (`styles.xml`), ordered/unordered lists (`numbering.xml`), paragraphs, runs, inline formatting, soft line breaks, page breaks, external hyperlinks, tables (`tblHeader`, `gridSpan`, `vMerge` ↔ `row_span`), embedded PNG/JPEG images, headers/footers, and `sectPr` page setup. |
-| **XLSX (`oxdoc-ooxml`, feature `xlsx`)** | Workbook reader (`XlsxWorkbook`) and streaming row iterator (`XlsxStreamReader`) supporting sheet listing and visibility states (`Visible`, `Hidden`, `VeryHidden`), shared and inline strings, numbers, booleans, error cells, merged ranges, `1900`/`1904` date systems, cached formula values, and explicit `CellValue::FormulaUncached` reporting. |
-| **Layout Engine (`oxdoc-layout`, feature `pdf`)** | Format-independent `LayoutTree` with top-down `Pt` coordinates, `FontRegistry` (`ttf-parser` + deterministic Standard 14 fallback), word-wrapping line breaking, alignments, indents, nested lists, running headers/footers with `{{PAGE}}` / `{{PAGES}}` counters, automatic pagination, and multi-page table splitting with header row repetition. |
-| **PDF 1.7 Backend (`oxdoc-pdf`, feature `pdf`)** | `PdfRenderer` emitting PDF 1.7 streams (`pdf-writer`), Standard 14 Type1 fonts (`WinAnsiEncoding`), embedded TrueType Unicode fonts (`Type0` / `CIDFontType2` + `ToUnicode` CMap), PNG decoding with alpha `/SMask` separation (`png`), direct JPEG passthrough (`DCTDecode`), vector primitives, clickable URI `/Link` annotations, and document metadata. |
+| **Document IR (`quildoc-ir`)** | Value-owned `Send + Sync` tree (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); typographic point (`Pt`) unit conversions (inches, mm, twips, half-points, EMUs); deterministic 4-level style inheritance with cycle detection; `Arc<[u8]>` binary resource registry; fluent builder API; structural validation (`validate` / `validate_all`); `summary()` debug view. |
+| **DOCX (`quildoc-ooxml`, feature `docx`)** | Secure OPC/ZIP reader (`DocxReader`) and writer (`DocxWriter`) supporting metadata (`core.xml`), named styles and inheritance (`styles.xml`), ordered/unordered lists (`numbering.xml`), paragraphs, runs, inline formatting, soft line breaks, page breaks, external hyperlinks, tables (`tblHeader`, `gridSpan`, `vMerge` ↔ `row_span`), embedded PNG/JPEG images, headers/footers, and `sectPr` page setup. |
+| **XLSX (`quildoc-ooxml`, feature `xlsx`)** | Workbook reader (`XlsxWorkbook`) and streaming row iterator (`XlsxStreamReader`) supporting sheet listing and visibility states (`Visible`, `Hidden`, `VeryHidden`), shared and inline strings, numbers, booleans, error cells, merged ranges, `1900`/`1904` date systems, cached formula values, and explicit `CellValue::FormulaUncached` reporting. |
+| **Layout Engine (`quildoc-layout`, feature `pdf`)** | Format-independent `LayoutTree` with top-down `Pt` coordinates, `FontRegistry` (`ttf-parser` + deterministic Standard 14 fallback), word-wrapping line breaking, alignments, indents, nested lists, running headers/footers with `{{PAGE}}` / `{{PAGES}}` counters, automatic pagination, and multi-page table splitting with header row repetition. |
+| **PDF 1.7 Backend (`quildoc-pdf`, feature `pdf`)** | `PdfRenderer` emitting PDF 1.7 streams (`pdf-writer`), Standard 14 Type1 fonts (`WinAnsiEncoding`), embedded TrueType Unicode fonts (`Type0` / `CIDFontType2` + `ToUnicode` CMap), PNG decoding with alpha `/SMask` separation (`png`), direct JPEG passthrough (`DCTDecode`), vector primitives, clickable URI `/Link` annotations, and document metadata. |
 | **Security & Diagnostics** | Configurable `SecurityLimits` guarding against ZIP bombs (streaming byte limits and compression ratio checks), path traversal, excessive archive entries, abusive XML nesting depth, and oversized image dimensions (`16,384 × 16,384` px max). Fatal errors (`Result<_, E>`) are strictly separated from non-fatal `Diagnostics`. |
 
 ---
 
 ## Installation
 
-Add `oxdoc` to your project without cloning this repository.
+Add `quildoc` to your project without cloning this repository.
 
 **From crates.io:**
 
 ```bash
-cargo add oxdoc
+cargo add quildoc
 ```
 
 ```toml
 [dependencies]
-oxdoc = "0.1"
+quildoc = "0.1"
 ```
 
 **Directly from GitHub:**
 
 ```toml
 [dependencies]
-oxdoc = { git = "https://github.com/Glegorio/OXDOC" }
+quildoc = { git = "https://github.com/Glegorio/quildoc" }
 ```
 
 ### Feature Flags
@@ -76,14 +76,14 @@ Default features: `["docx", "xlsx", "pdf"]`. Disable defaults to compile only th
 
 | Feature | External Dependencies Added | Capabilities Enabled |
 |---|---|---|
-| *(none / `default-features = false`)* | **0** (`std` only) | `oxdoc-ir`: Document IR, styles, units, `replace_text`, `validate`, `summary` |
+| *(none / `default-features = false`)* | **0** (`std` only) | `quildoc-ir`: Document IR, styles, units, `replace_text`, `validate`, `summary` |
 | `docx` | `zip`, `quick-xml` | `DocxReader`, `DocxWriter`, `read_docx*`, `write_docx`, `to_docx_bytes` |
 | `xlsx` | `zip`, `quick-xml` | `XlsxWorkbook`, `XlsxStreamReader`, `open_xlsx*` |
 | `pdf` | `ttf-parser`, `pdf-writer`, `png`, `flate2` | `FontRegistry`, `LayoutEngine`, `PdfRenderer`, `to_pdf*`, `write_pdf*` |
 
 ```toml
 [dependencies]
-oxdoc = { version = "0.1", default-features = false, features = ["docx", "pdf"] }
+quildoc = { version = "0.1", default-features = false, features = ["docx", "pdf"] }
 ```
 
 **MSRV:** Rust `1.85+` (Edition `2024`).
@@ -93,7 +93,7 @@ oxdoc = { version = "0.1", default-features = false, features = ["docx", "pdf"] 
 ## Quick Start
 
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut doc = Document::a4()
@@ -115,8 +115,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     doc.replace_text("{{CLIENT}}", "Acme Corp");
     doc.replace_text("{{YEAR}}", "2026");
 
-    oxdoc::write_docx(&doc, "proposal.docx")?;
-    oxdoc::write_pdf_default(&doc, "proposal.pdf")?;
+    quildoc::write_docx(&doc, "proposal.docx")?;
+    quildoc::write_pdf_default(&doc, "proposal.pdf")?;
 
     println!("{}", doc.summary());
     Ok(())
@@ -132,15 +132,15 @@ For a complete dictionary of all public functions, structs, and methods with cop
 ### DOCX Template Processing (Disk and In-Memory)
 
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 fn render_contract() -> Result<(), Box<dyn std::error::Error>> {
-    let mut doc = oxdoc::read_docx("contract_template.docx")?;
+    let mut doc = quildoc::read_docx("contract_template.docx")?;
     doc.replace_text("{{CLIENT}}", "Acme Corp");
     doc.replace_text("{{DATE}}", "2026-12-17");
 
-    oxdoc::write_docx(&doc, "contract_out.docx")?;
-    oxdoc::write_pdf_default(&doc, "contract_out.pdf")?;
+    quildoc::write_docx(&doc, "contract_out.docx")?;
+    quildoc::write_pdf_default(&doc, "contract_out.pdf")?;
     Ok(())
 }
 ```
@@ -148,11 +148,11 @@ fn render_contract() -> Result<(), Box<dyn std::error::Error>> {
 For HTTP services, serverless workers, or WebAssembly environments without filesystem access:
 
 ```rust
-let mut doc = oxdoc::read_docx_bytes(&incoming_docx)?;
+let mut doc = quildoc::read_docx_bytes(&incoming_docx)?;
 doc.replace_text("{{CLIENT}}", "Acme Corp");
 
-let docx_bytes: Vec<u8> = oxdoc::to_docx_bytes(&doc)?;
-let pdf_bytes: Vec<u8> = oxdoc::to_pdf_default(&doc)?;
+let docx_bytes: Vec<u8> = quildoc::to_docx_bytes(&doc)?;
+let pdf_bytes: Vec<u8> = quildoc::to_pdf_default(&doc)?;
 ```
 
 ### PDF 1.7 Emission and TrueType Fonts
@@ -160,13 +160,13 @@ let pdf_bytes: Vec<u8> = oxdoc::to_pdf_default(&doc)?;
 By default, `to_pdf_default` / `write_pdf_default` uses built-in Standard 14 Helvetica metrics. For full Unicode rendering and font embedding (`CIDFontType2` + `ToUnicode` CMap), load `.ttf`/`.otf` files or byte slices into `FontRegistry`:
 
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 let mut fonts = FontRegistry::new();
 fonts.load_file("Inter", "assets/Inter-Regular.ttf")?;
 fonts.set_default("Inter");
 
-let pdf_bytes = oxdoc::to_pdf(&doc, &fonts)?;
+let pdf_bytes = quildoc::to_pdf(&doc, &fonts)?;
 std::fs::write("output.pdf", pdf_bytes)?;
 ```
 
@@ -175,10 +175,10 @@ std::fs::write("output.pdf", pdf_bytes)?;
 `XlsxStreamReader` parses rows sequentially from the underlying ZIP deflate stream without materializing all rows in memory. `XlsxWorkbook` loads global `sharedStrings.xml` and `styles.xml` tables once on open.
 
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 fn stream_sales() -> Result<(), OoxmlError> {
-    let mut wb = oxdoc::open_xlsx("sales.xlsx")?;
+    let mut wb = quildoc::open_xlsx("sales.xlsx")?;
 
     for sheet in wb.sheets() {
         println!("{} ({:?})", sheet.name, sheet.state);
@@ -200,7 +200,7 @@ fn stream_sales() -> Result<(), OoxmlError> {
 All external ZIP/XML/DOCX/XLSX inputs are treated as untrusted. Customize `SecurityLimits` and inspect non-fatal `Diagnostics` via `DocxReader` / `XlsxWorkbook`:
 
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 let limits = SecurityLimits {
     max_archive_bytes: 16 * 1024 * 1024,
@@ -223,19 +223,19 @@ for diag in &output.diagnostics {
 
 ## CLI
 
-Install the `oxdoc` binary directly without cloning:
+Install the `quildoc` binary directly without cloning:
 
 ```bash
-cargo install oxdoc
+cargo install quildoc
 ```
 
 | Command | Action |
 |---|---|
-| `oxdoc inspect <file.docx>` | Print document structural `summary()` and non-fatal diagnostics |
-| `oxdoc to-pdf <input.docx> <output.pdf>` | Convert a `.docx` file directly to `.pdf` |
-| `oxdoc replace <in.docx> <out.docx> <from> <to>` | Replace text placeholders across a `.docx` document |
-| `oxdoc sheets <file.xlsx>` | List worksheet names, visibility states, and workbook date system |
-| `oxdoc version` | Display version and compiled feature flags |
+| `quildoc inspect <file.docx>` | Print document structural `summary()` and non-fatal diagnostics |
+| `quildoc to-pdf <input.docx> <output.pdf>` | Convert a `.docx` file directly to `.pdf` |
+| `quildoc replace <in.docx> <out.docx> <from> <to>` | Replace text placeholders across a `.docx` document |
+| `quildoc sheets <file.xlsx>` | List worksheet names, visibility states, and workbook date system |
+| `quildoc version` | Display version and compiled feature flags |
 
 ---
 
@@ -243,33 +243,33 @@ cargo install oxdoc
 
 ```text
                  ┌─────────────────┐
-                 │    oxdoc-ir   │  Document IR, styles, units (Pt), validation
+                 │    quildoc-ir   │  Document IR, styles, units (Pt), validation
                  └────────┬────────┘
                           │
           ┌───────────────┼───────────────┐
           ▼               ▼               ▼
    ┌────────────┐  ┌─────────────┐  ┌───────────┐
-   │ oxdoc-ooxml│  │ oxdoc-layout│  │ Extensions│
+   │ quildoc-ooxml│  │ quildoc-layout│  │ Extensions│
    └────────────┘  └──────┬──────┘  └───────────┘
                           ▼
                     ┌───────────┐
-                    │ oxdoc-pdf │
+                    │ quildoc-pdf │
                     └───────────┘
 
                     ┌───────────┐
-                    │   oxdoc   │  Public facade, CLI, prelude, feature flags
+                    │   quildoc   │  Public facade, CLI, prelude, feature flags
                     └───────────┘
 ```
 
-- `oxdoc-ir` has **0 external dependencies** and never depends on format crates.
-- Internal crates never depend on the `oxdoc` facade.
-- `oxdoc-layout` emits a backend-agnostic `LayoutTree` independent of PDF.
+- `quildoc-ir` has **0 external dependencies** and never depends on format crates.
+- Internal crates never depend on the `quildoc` facade.
+- `quildoc-layout` emits a backend-agnostic `LayoutTree` independent of PDF.
 
 ---
 
 ## Benchmarks
 
-Reproducible benchmark executed with `cargo run --release -p oxdoc --example benchmark` (`Windows x86_64`, `rustc 1.100.1`, default features):
+Reproducible benchmark executed with `cargo run --release -p quildoc --example benchmark` (`Windows x86_64`, `rustc 1.100.1`, default features):
 
 | Scenario | Measured Time | Output / Throughput |
 |---|---|---|

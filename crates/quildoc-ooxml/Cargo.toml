@@ -1,0 +1,23 @@
+[package]
+name = "quildoc-ooxml"
+description = "Office Open XML (DOCX and XLSX) reader and writer for quildoc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["docx", "xlsx"]
+docx = []
+xlsx = []
+
+[dependencies]
+quildoc-ir.workspace = true
+quick-xml.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

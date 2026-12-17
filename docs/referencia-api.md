@@ -1,39 +1,39 @@
-# Guia de Referência da API (`oxdoc`)
+# Guia de Referência da API (`quildoc`)
 
-Este guia funciona como um **dicionário prático** do `oxdoc`: mostra **a sintaxe**, **o que cada função/método faz** e **como implementar no seu código**.
+Este guia funciona como um **dicionário prático** do `quildoc`: mostra **a sintaxe**, **o que cada função/método faz** e **como implementar no seu código**.
 
 > **Import padrão recomendado:**
 > ```rust
-> use oxdoc::prelude::*;
+> use quildoc::prelude::*;
 > ```
 
 ---
 
-## 1. Funções de Topo (`oxdoc::*`) — Uso Direto em 1 Linha
+## 1. Funções de Topo (`quildoc::*`) — Uso Direto em 1 Linha
 
 Atalhos para os casos mais comuns. Todos retornam `Result<_, E>`.
 
 | Sintaxe | Feature | O que faz |
 |---|---|---|
-| `oxdoc::read_docx(path)` | `docx` | Abre e interpreta um arquivo `.docx` do disco, retornando `Document`. |
-| `oxdoc::read_docx_bytes(bytes)` | `docx` | Interpreta um `.docx` a partir de `&[u8]` em memória (ideal para APIs/WASM). |
-| `oxdoc::write_docx(&doc, path)` | `docx` | Valida e salva um `Document` em um arquivo `.docx` no disco. |
-| `oxdoc::to_docx_bytes(&doc)` | `docx` | Valida e serializa um `Document` em `Vec<u8>` (`.docx` em memória). |
-| `oxdoc::open_xlsx(path)` | `xlsx` | Abre uma planilha `.xlsx` do disco retornando `XlsxWorkbook<File>`. |
-| `oxdoc::open_xlsx_bytes(bytes)` | `xlsx` | Abre uma planilha `.xlsx` a partir de `&[u8]` em memória. |
-| `oxdoc::to_pdf(&doc, &fonts)` | `pdf` | Faz layout e gera `Vec<u8>` PDF 1.7 usando um `FontRegistry` customizado. |
-| `oxdoc::to_pdf_default(&doc)` | `pdf` | Gera `Vec<u8>` PDF 1.7 zero-config usando fontes padrão integradas. |
-| `oxdoc::write_pdf(&doc, &fonts, path)` | `pdf` | Gera e salva um `.pdf` no disco usando fontes customizadas. |
-| `oxdoc::write_pdf_default(&doc, path)` | `pdf` | Gera e salva um `.pdf` no disco zero-config. |
+| `quildoc::read_docx(path)` | `docx` | Abre e interpreta um arquivo `.docx` do disco, retornando `Document`. |
+| `quildoc::read_docx_bytes(bytes)` | `docx` | Interpreta um `.docx` a partir de `&[u8]` em memória (ideal para APIs/WASM). |
+| `quildoc::write_docx(&doc, path)` | `docx` | Valida e salva um `Document` em um arquivo `.docx` no disco. |
+| `quildoc::to_docx_bytes(&doc)` | `docx` | Valida e serializa um `Document` em `Vec<u8>` (`.docx` em memória). |
+| `quildoc::open_xlsx(path)` | `xlsx` | Abre uma planilha `.xlsx` do disco retornando `XlsxWorkbook<File>`. |
+| `quildoc::open_xlsx_bytes(bytes)` | `xlsx` | Abre uma planilha `.xlsx` a partir de `&[u8]` em memória. |
+| `quildoc::to_pdf(&doc, &fonts)` | `pdf` | Faz layout e gera `Vec<u8>` PDF 1.7 usando um `FontRegistry` customizado. |
+| `quildoc::to_pdf_default(&doc)` | `pdf` | Gera `Vec<u8>` PDF 1.7 zero-config usando fontes padrão integradas. |
+| `quildoc::write_pdf(&doc, &fonts, path)` | `pdf` | Gera e salva um `.pdf` no disco usando fontes customizadas. |
+| `quildoc::write_pdf_default(&doc, path)` | `pdf` | Gera e salva um `.pdf` no disco zero-config. |
 
 ### Como implementar
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
-let mut doc = oxdoc::read_docx("contrato.docx")?;
+let mut doc = quildoc::read_docx("contrato.docx")?;
 doc.replace_text("{{CLIENTE}}", "Acme Ltda");
-oxdoc::write_docx(&doc, "contrato_preenchido.docx")?;
-oxdoc::write_pdf_default(&doc, "contrato_preenchido.pdf")?;
+quildoc::write_docx(&doc, "contrato_preenchido.docx")?;
+quildoc::write_pdf_default(&doc, "contrato_preenchido.pdf")?;
 ```
 
 ---
@@ -71,7 +71,7 @@ Todos os métodos abaixo retornam `Self` e podem ser encadeados.
 
 ### Como implementar
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 let doc = Document::a4()
     .title("Relatório Mensal")
@@ -110,12 +110,12 @@ let doc = Document::a4()
 
 ### Como implementar
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 let doc = Document::a4().rich_paragraph(|p| {
     p.align(Alignment::Justify)
         .text("Acesso ao sistema em ")
-        .link("https://oxdoc.rs", "oxdoc.rs")
+        .link("https://quildoc.rs", "quildoc.rs")
         .text(" com status ")
         .styled(
             "ATIVO",
@@ -142,7 +142,7 @@ let doc = Document::a4().rich_paragraph(|p| {
 
 ### Como implementar (tabela com mesclagens)
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
 let mut table = Table::new();
 table.column_widths = vec![Pt::new(150.0), Pt::new(250.0)];
@@ -198,9 +198,9 @@ let doc = Document::a4().add_table(table);
 
 ### Como implementar (debug rápido)
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
-let mut doc = oxdoc::read_docx("modelo.docx")?;
+let mut doc = quildoc::read_docx("modelo.docx")?;
 let n = doc.replace_text("{{CLIENTE}}", "João Silva");
 doc.validate()?;
 
@@ -245,9 +245,9 @@ Use `DocxReader` e `DocxWriter` diretamente quando precisar de:
 
 ### Como implementar (ETL em streaming)
 ```rust
-use oxdoc::prelude::*;
+use quildoc::prelude::*;
 
-let mut wb = oxdoc::open_xlsx("pedidos.xlsx")?;
+let mut wb = quildoc::open_xlsx("pedidos.xlsx")?;
 let mut stream = wb.stream_sheet("Pedidos")?;
 
 for row_res in stream.by_ref().skip(1) {
@@ -282,7 +282,7 @@ Todos os erros implementam `std::fmt::Display` e `std::error::Error` (compatíve
 
 | Tipo de Erro | Origem | Principais Variantes |
 |---|---|---|
-| `CoreError` | `oxdoc-ir` | `InvalidPageSetup`, `MissingResource`, `MissingStyle`, `StyleInheritanceCycle`, `InvalidTableStructure`, `InvalidDimension`, `Io` |
-| `OoxmlError` | `oxdoc-ooxml` | `Zip`, `Xml { part, source }`, `SecurityLimitExceeded { limit, details }`, `InvalidPath { path, reason }`, `MissingPart`, `InvalidPackage`, `Core`, `Io` |
-| `LayoutError` | `oxdoc-layout` | `Core`, `InvalidFont { name, reason }`, `Io` |
-| `PdfError` | `oxdoc-pdf` | `Layout`, `InvalidImage { reason }`, `Io` |
+| `CoreError` | `quildoc-ir` | `InvalidPageSetup`, `MissingResource`, `MissingStyle`, `StyleInheritanceCycle`, `InvalidTableStructure`, `InvalidDimension`, `Io` |
+| `OoxmlError` | `quildoc-ooxml` | `Zip`, `Xml { part, source }`, `SecurityLimitExceeded { limit, details }`, `InvalidPath { path, reason }`, `MissingPart`, `InvalidPackage`, `Core`, `Io` |
+| `LayoutError` | `quildoc-layout` | `Core`, `InvalidFont { name, reason }`, `Io` |
+| `PdfError` | `quildoc-pdf` | `Layout`, `InvalidImage { reason }`, `Io` |

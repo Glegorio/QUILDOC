@@ -1,15 +1,15 @@
-# ADR-0004: Dialeto Ergonômico da API Pública (`oxdoc`)
+# ADR-0004: Dialeto Ergonômico da API Pública (`quildoc`)
 
 - **Estado:** Aprovada
 - **Data:** 2026-12-17
 
 ## Contexto
 
-Embora a arquitetura modular (`oxdoc-ir`, `oxdoc-ooxml`, `oxdoc-layout`, `oxdoc-pdf`, `oxdoc`) ofereça tipagem forte e ownership claro, a construção manual de documentos (`Document::new()` -> `Section::new(...)` -> `Paragraph::from_text(...)`) e a abertura manual de `std::fs::File` geram verbosidade desnecessária para os casos de uso mais comuns.
+Embora a arquitetura modular (`quildoc-ir`, `quildoc-ooxml`, `quildoc-layout`, `quildoc-pdf`, `quildoc`) ofereça tipagem forte e ownership claro, a construção manual de documentos (`Document::new()` -> `Section::new(...)` -> `Paragraph::from_text(...)`) e a abertura manual de `std::fs::File` geram verbosidade desnecessária para os casos de uso mais comuns.
 
 ## Problema
 
-Como tornar o `oxdoc` extremamente agradável, leve e intuitivo de aprender, programar e debugar, sem sacrificar o controle granular, a segurança ou a portabilidade (incluindo WASM)?
+Como tornar o `quildoc` extremamente agradável, leve e intuitivo de aprender, programar e debugar, sem sacrificar o controle granular, a segurança ou a portabilidade (incluindo WASM)?
 
 ## Decisão
 
@@ -19,7 +19,7 @@ Adotar o princípio **Fácil de compreender, fácil de programar, fácil de debu
    - `Document::a4()` e `Document::letter()` criam documentos já com uma seção pronta e encadeamento fluente (`.title()`, `.author()`, `.heading()`, `.paragraph()`, `.rich_paragraph(|p| ...)`, `.bullet_list()`, `.numbered_list()`, `.table_from_rows()`, `.table_with_header()`, `.header_text()`, `.footer_text()`, `.page_break()`).
    - `Paragraph` oferece builders concisos (`.text()`, `.bold()`, `.italic()`, `.styled()`, `.link()`, `.line_break()`, `.align()`).
    - `List::unordered(...)`, `List::ordered(...)`, `Table::from_rows(...)` e `Table::with_header(...)` eliminam boilerplate.
-   - Funções de topo na fachada `oxdoc`: `read_docx(path)`, `read_docx_bytes(bytes)`, `write_docx(&doc, path)`, `to_docx_bytes(&doc)`, `open_xlsx(path)`, `open_xlsx_bytes(bytes)`.
+   - Funções de topo na fachada `quildoc`: `read_docx(path)`, `read_docx_bytes(bytes)`, `write_docx(&doc, path)`, `to_docx_bytes(&doc)`, `open_xlsx(path)`, `open_xlsx_bytes(bytes)`.
    - Métodos de caminho em `DocxReader::open`, `DocxWriter::save` e `XlsxWorkbook::open_file`.
    - Helpers de leitura em `Cell` / `Row` (`as_str`, `as_f64`, `as_bool`, `as_datetime`, `to_display_string`, `row.get(col)`, `row.texts()`).
 2. **Camada de controle completo e depuração (10% avançado):**
@@ -36,4 +36,4 @@ Adotar o princípio **Fácil de compreender, fácil de programar, fácil de debu
 ## Consequências
 
 - **Positivas:** curva de aprendizado muito menor; código do usuário curto e legível; fácil depuração; 100% compatível com a camada de baixo nível já existente.
-- **Negativas:** ligeiro aumento na superfície de métodos auxiliares em `oxdoc-ir` e `oxdoc` (mitigado por convenções estritas de nomenclatura).
+- **Negativas:** ligeiro aumento na superfície de métodos auxiliares em `quildoc-ir` e `quildoc` (mitigado por convenções estritas de nomenclatura).

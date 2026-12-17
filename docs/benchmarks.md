@@ -1,9 +1,9 @@
-# Benchmarks Reproduzíveis (`oxdoc`)
+# Benchmarks Reproduzíveis (`quildoc`)
 
 Todos os resultados abaixo foram medidos com o executável de benchmark incluído no repositório:
 
 ```bash
-cargo run --release -p oxdoc --example benchmark
+cargo run --release -p quildoc --example benchmark
 ```
 
 ## Ambiente de Execução

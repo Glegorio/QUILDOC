@@ -1,0 +1,148 @@
+//! `quildoc` — Modular Rust library for reading, manipulating, creating, and
+//! converting office documents (DOCX, XLSX, PDF).
+//!
+//! Designed to be **easy to understand, easy to write, and easy to debug**:
+//!
+//! ```rust
+//! use quildoc::prelude::*;
+//!
+//! let mut doc = Document::a4()
+//!     .title("Proposta Comercial")
+//!     .heading("Olá, {{CLIENTE}}")
+//!     .paragraph("Documento criado em poucas linhas com quildoc.");
+//!
+//! doc.replace_text("{{CLIENTE}}", "Acme Ltda");
+//! doc.validate().expect("documento válido");
+//! ```
+
+pub use quildoc_ir as core;
+
+#[cfg(any(feature = "docx", feature = "xlsx"))]
+pub use quildoc_ooxml as ooxml;
+
+#[cfg(feature = "pdf")]
+pub use quildoc_layout as layout;
+
+#[cfg(feature = "pdf")]
+pub use quildoc_pdf as pdf;
+
+/// Reads a `.docx` file from disk into a [`quildoc_ir::Document`].
+///
+/// For non-fatal diagnostics or custom [`quildoc_ooxml::SecurityLimits`], use
+/// [`quildoc_ooxml::DocxReader::open`] or [`quildoc_ooxml::DocxReader::open_with_limits`].
+#[cfg(feature = "docx")]
+pub fn read_docx(
+    path: impl AsRef<std::path::Path>,
+) -> Result<quildoc_ir::Document, quildoc_ooxml::OoxmlError> {
+    Ok(quildoc_ooxml::DocxReader::open(path)?.into_document())
+}
+
+/// Reads a `.docx` document directly from in-memory bytes.
+#[cfg(feature = "docx")]
+pub fn read_docx_bytes(bytes: &[u8]) -> Result<quildoc_ir::Document, quildoc_ooxml::OoxmlError> {
+    Ok(quildoc_ooxml::DocxReader::read_bytes(bytes)?.into_document())
+}
+
+/// Validates and saves a [`quildoc_ir::Document`] to a `.docx` file on disk.
+#[cfg(feature = "docx")]
+pub fn write_docx(
+    document: &quildoc_ir::Document,
+    path: impl AsRef<std::path::Path>,
+) -> Result<(), quildoc_ooxml::OoxmlError> {
+    quildoc_ooxml::DocxWriter::save(document, path)?;
+    Ok(())
+}
+
+/// Validates and serializes a [`quildoc_ir::Document`] into `.docx` bytes in memory.
+#[cfg(feature = "docx")]
+pub fn to_docx_bytes(
+    document: &quildoc_ir::Document,
+) -> Result<Vec<u8>, quildoc_ooxml::OoxmlError> {
+    let (bytes, _) = quildoc_ooxml::DocxWriter::write_to_bytes(document)?;
+    Ok(bytes)
+}
+
+/// Opens an `.xlsx` workbook from disk for reading or incremental streaming.
+#[cfg(feature = "xlsx")]
+pub fn open_xlsx(
+    path: impl AsRef<std::path::Path>,
+) -> Result<quildoc_ooxml::XlsxWorkbook<std::fs::File>, quildoc_ooxml::OoxmlError> {
+    quildoc_ooxml::XlsxWorkbook::open_file(path)
+}
+
+/// Opens an `.xlsx` workbook directly from in-memory bytes.
+#[cfg(feature = "xlsx")]
+pub fn open_xlsx_bytes(
+    bytes: &[u8],
+) -> Result<quildoc_ooxml::XlsxWorkbook<std::io::Cursor<&[u8]>>, quildoc_ooxml::OoxmlError> {
+    quildoc_ooxml::XlsxWorkbook::from_bytes(bytes)
+}
+
+/// Renders a [`quildoc_ir::Document`] to PDF 1.7 bytes using a custom [`quildoc_layout::FontRegistry`].
+#[cfg(feature = "pdf")]
+pub fn to_pdf(
+    document: &quildoc_ir::Document,
+    fonts: &quildoc_layout::FontRegistry,
+) -> Result<Vec<u8>, quildoc_pdf::PdfError> {
+    quildoc_pdf::PdfRenderer::new(fonts).render(document)
+}
+
+/// Renders a [`quildoc_ir::Document`] to PDF 1.7 bytes using default built-in fonts (zero-config).
+#[cfg(feature = "pdf")]
+pub fn to_pdf_default(document: &quildoc_ir::Document) -> Result<Vec<u8>, quildoc_pdf::PdfError> {
+    let fonts = quildoc_layout::FontRegistry::new();
+    quildoc_pdf::PdfRenderer::new(&fonts).render(document)
+}
+
+/// Renders and saves a [`quildoc_ir::Document`] to a `.pdf` file on disk using custom fonts.
+#[cfg(feature = "pdf")]
+pub fn write_pdf(
+    document: &quildoc_ir::Document,
+    fonts: &quildoc_layout::FontRegistry,
+    path: impl AsRef<std::path::Path>,
+) -> Result<(), quildoc_pdf::PdfError> {
+    quildoc_pdf::PdfRenderer::new(fonts).save(document, path)?;
+    Ok(())
+}
+
+/// Renders and saves a [`quildoc_ir::Document`] to a `.pdf` file on disk using default built-in fonts.
+#[cfg(feature = "pdf")]
+pub fn write_pdf_default(
+    document: &quildoc_ir::Document,
+    path: impl AsRef<std::path::Path>,
+) -> Result<(), quildoc_pdf::PdfError> {
+    let fonts = quildoc_layout::FontRegistry::new();
+    quildoc_pdf::PdfRenderer::new(&fonts).save(document, path)?;
+    Ok(())
+}
+
+/// Commonly used types for building, reading, writing, laying out, and exporting documents.
+pub mod prelude {
+    pub use quildoc_ir::{
+        Alignment, Block, Border, Borders, Color, CoreError, Diagnostic, DiagnosticCode,
+        DiagnosticLevel, Diagnostics, Document, DocumentReader, DocumentWriter, HeaderFooter,
+        ImageBlock, ImageFormat, ImageResource, Inline, InlineImage, LineBreak, Link, List,
+        ListItem, ListKind, Margins, Metadata, Orientation, PageSetup, Paragraph, ParagraphStyle,
+        Pt, ReadOutput, ResolvedParagraphStyle, ResolvedTextStyle, ResourceId, Resources, Section,
+        Style, StyleId, Stylesheet, Table, TableCell, TableRow, TableStyle, TextRun, TextStyle,
+        UnderlineStyle,
+    };
+
+    #[cfg(any(feature = "docx", feature = "xlsx"))]
+    pub use quildoc_ooxml::{OoxmlError, SecurityLimits};
+
+    #[cfg(feature = "docx")]
+    pub use quildoc_ooxml::{DocxReader, DocxWriter};
+
+    #[cfg(feature = "xlsx")]
+    pub use quildoc_ooxml::{
+        Cell, CellCoord, CellValue, DateSystem, MergedRange, Row, Sheet, SheetInfo, SheetState,
+        XlsxDateTime, XlsxStreamReader, XlsxWorkbook,
+    };
+
+    #[cfg(feature = "pdf")]
+    pub use quildoc_layout::{FontId, FontRegistry, LayoutEngine, LayoutError, LayoutTree};
+
+    #[cfg(feature = "pdf")]
+    pub use quildoc_pdf::{PdfError, PdfRenderer};
+}

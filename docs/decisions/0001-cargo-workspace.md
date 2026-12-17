@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O `oxdoc` precisa suportar múltiplos formatos (DOCX, XLSX, PDF) de forma modular, permitindo que usuários habilitem apenas os recursos necessários e evitando acoplamento entre parsers, motor de layout e backends de emissão.
+O `quildoc` precisa suportar múltiplos formatos (DOCX, XLSX, PDF) de forma modular, permitindo que usuários habilitem apenas os recursos necessários e evitando acoplamento entre parsers, motor de layout e backends de emissão.
 
 ## Problema
 
@@ -14,14 +14,14 @@ Definir a estrutura do Cargo Workspace, a edição Rust, a MSRV inicial e o esqu
 ## Decisão
 
 1. Organizar o projeto como um Cargo Workspace com 5 crates em `crates/`:
-   - `oxdoc-ir`: núcleo semântico (Document IR, estilos, unidades, diagnósticos, erros, contratos de I/O). Zero dependências obrigatórias.
-   - `oxdoc-ooxml`: leitura/escrita OOXML (DOCX e XLSX). Depende apenas de `oxdoc-ir`.
-   - `oxdoc-layout`: motor de layout e paginação. Depende apenas de `oxdoc-ir`.
-   - `oxdoc-pdf`: backend PDF. Depende de `oxdoc-ir` e `oxdoc-layout`.
-   - `oxdoc`: fachada pública com feature flags (`docx`, `xlsx`, `pdf`) e `prelude` opcional.
+   - `quildoc-ir`: núcleo semântico (Document IR, estilos, unidades, diagnósticos, erros, contratos de I/O). Zero dependências obrigatórias.
+   - `quildoc-ooxml`: leitura/escrita OOXML (DOCX e XLSX). Depende apenas de `quildoc-ir`.
+   - `quildoc-layout`: motor de layout e paginação. Depende apenas de `quildoc-ir`.
+   - `quildoc-pdf`: backend PDF. Depende de `quildoc-ir` e `quildoc-layout`.
+   - `quildoc`: fachada pública com feature flags (`docx`, `xlsx`, `pdf`) e `prelude` opcional.
 2. Adotar `edition = "2024"` e fixar a MSRV inicial em `rust-version = "1.85"` (primeira release estável com suporte à Edition 2024), centralizados via `[workspace.package]`.
 3. Habilitar `#![forbid(unsafe_code)]` em todos os crates do workspace nesta fase.
-4. Configurar `default = ["docx", "xlsx", "pdf"]` na fachada `oxdoc`, garantindo que `--no-default-features` e cada feature isolada compilem de forma independente.
+4. Configurar `default = ["docx", "xlsx", "pdf"]` na fachada `quildoc`, garantindo que `--no-default-features` e cada feature isolada compilem de forma independente.
 
 ## Alternativas Consideradas
 

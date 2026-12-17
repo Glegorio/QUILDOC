@@ -148,50 +148,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oxdoc"
-version = "0.1.0"
-dependencies = [
- "oxdoc-ir",
- "oxdoc-layout",
- "oxdoc-ooxml",
- "oxdoc-pdf",
- "zip",
-]
-
-[[package]]
-name = "oxdoc-ir"
-version = "0.1.0"
-
-[[package]]
-name = "oxdoc-layout"
-version = "0.1.0"
-dependencies = [
- "oxdoc-ir",
- "ttf-parser",
-]
-
-[[package]]
-name = "oxdoc-ooxml"
-version = "0.1.0"
-dependencies = [
- "oxdoc-ir",
- "quick-xml",
- "zip",
-]
-
-[[package]]
-name = "oxdoc-pdf"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "oxdoc-ir",
- "oxdoc-layout",
- "pdf-writer",
- "png",
- "ttf-parser",
-]
-
-[[package]]
 name = "pdf-writer"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -232,6 +188,50 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "331e97a1af0bf59823e6eadffe373d7b27f485be8748f71471c662c1f269b7fb"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "quildoc"
+version = "0.1.0"
+dependencies = [
+ "quildoc-ir",
+ "quildoc-layout",
+ "quildoc-ooxml",
+ "quildoc-pdf",
+ "zip",
+]
+
+[[package]]
+name = "quildoc-ir"
+version = "0.1.0"
+
+[[package]]
+name = "quildoc-layout"
+version = "0.1.0"
+dependencies = [
+ "quildoc-ir",
+ "ttf-parser",
+]
+
+[[package]]
+name = "quildoc-ooxml"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "quildoc-ir",
+ "zip",
+]
+
+[[package]]
+name = "quildoc-pdf"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "pdf-writer",
+ "png",
+ "quildoc-ir",
+ "quildoc-layout",
+ "ttf-parser",
 ]
 
 [[package]]

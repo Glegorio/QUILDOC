@@ -5,7 +5,7 @@
 
 ## Contexto
 
-Na camada `oxdoc-ooxml`, precisamos abrir pacotes OOXML (arquivos ZIP contendo XMLs de conteúdo, relacionamentos, estilos, numeração e mídia), validar limites de segurança e fazer parsing XML orientado a eventos sem dependências nativas C/C++, mantendo compatibilidade com `wasm32-unknown-unknown`.
+Na camada `quildoc-ooxml`, precisamos abrir pacotes OOXML (arquivos ZIP contendo XMLs de conteúdo, relacionamentos, estilos, numeração e mídia), validar limites de segurança e fazer parsing XML orientado a eventos sem dependências nativas C/C++, mantendo compatibilidade com `wasm32-unknown-unknown`.
 
 ## Problema
 
@@ -13,13 +13,13 @@ Selecionar crates Rust estáveis, mantidas, com licenças compatíveis com `MIT 
 
 ## Decisão
 
-Adotar duas dependências puramente Rust no `oxdoc-ooxml`:
+Adotar duas dependências puramente Rust no `quildoc-ooxml`:
 
 1. **`zip` (`2.x`, `default-features = false, features = ["deflate-flate2"]` ou `["deflate"]` com backend puramente Rust):**
    - **Responsabilidade:** leitura e escrita de arquivos ZIP/OPC.
    - **Licença:** MIT.
    - **Justificativa:** padrão consolidado no ecossistema Rust, suporta acesso aleatório (`Read + Seek`) e compilação sem dependências C quando configurado sem `bzip2`/`zstd`/`aes-crypto`.
-   - **Segurança:** o `oxdoc-ooxml` não confia nos tamanhos declarados no cabeçalho ZIP; todas as leituras passam por `std::io::Read::take(limit)` com controle explícito de total descompactado, quantidade de entradas, razão de compressão e normalização de caminhos.
+   - **Segurança:** o `quildoc-ooxml` não confia nos tamanhos declarados no cabeçalho ZIP; todas as leituras passam por `std::io::Read::take(limit)` com controle explícito de total descompactado, quantidade de entradas, razão de compressão e normalização de caminhos.
 2. **`quick-xml` (`0.37.x`):**
    - **Responsabilidade:** parsing e serialização XML orientada a eventos (`Reader::read_event_into`).
    - **Licença:** MIT.
@@ -33,4 +33,4 @@ Adotar duas dependências puramente Rust no `oxdoc-ooxml`:
 ## Consequências
 
 - **Positivas:** zero dependências C/nativas obrigatórias; baixo uso de memória no parsing XML; proteção nativa contra XXE; compatível com Linux, Windows, macOS e WASM.
-- **Negativas:** parsing orientado a eventos exige máquinas de estado explícitas para elementos aninhados (tabelas, listas, runs), mitigado por decomposição modular em `oxdoc-ooxml/src/docx/`.
+- **Negativas:** parsing orientado a eventos exige máquinas de estado explícitas para elementos aninhados (tabelas, listas, runs), mitigado por decomposição modular em `quildoc-ooxml/src/docx/`.
