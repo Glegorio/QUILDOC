@@ -67,7 +67,7 @@ quildoc = "0.1"
 
 ```toml
 [dependencies]
-quildoc = { git = "https://github.com/Glegorio/quildoc" }
+quildoc = { git = "https://github.com/Glegorio/QUILDOC" }
 ```
 
 ### Feature Flags
