@@ -4,7 +4,27 @@ Todas as alterações relevantes do projeto `quildoc` são documentadas neste ar
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-17
+
+### Security
+- `SecurityLimits::max_table_span = 1_024` e `MAX_TABLE_SPAN` em `quildoc-ir`/`quildoc-layout` contra DoS/OOM via `<w:gridSpan>` gigante (SEC-001).
+- `MAX_IMAGE_PIXELS = 25_000_000` e `MAX_DECODED_IMAGE_BYTES = 64 MiB` antes da alocação de buffers PNG em `quildoc-pdf` (SEC-002).
+- Bloqueio de esquemas URI perigosos (`javascript:`, `data:`, `vbscript:`) e caracteres de controle em links PDF com diagnóstico `UnsupportedPdfFeature`.
+- Checagem de `max_part_bytes` também dentro de `XlsxStreamReader::parse_row` (SEC-003).
+
+### Fixed
+- Limite de calendário (`0.0..2_958_466.0`) em `XlsxDateTime::from_excel_serial` evitando overflow em seriais extremos (BUG-001).
+- Validação de `NaN`/`Infinity` em `ParagraphStyle` (`space_before`, `space_after`, `line_height`, recuos), `letter_spacing`, `cell_padding` e `Border.width` em `Document::validate()` (BUG-002).
+- Round-trip completo de múltiplas seções (Retrato → Paisagem) em `DocxWriter` e `DocxReader` (BUG-003).
+- Quebra por caractere de palavras/URLs maiores que a largura útil em `LayoutEngine` (BUG-004).
+- Suporte a JPEG CMYK (`/DeviceCMYK`) e rejeição de contagens de componentes inválidas em `quildoc-pdf` (BUG-005).
+
+### Documentation
+- `clippy::missing_errors_doc` habilitado no workspace com `# Errors` documentado em 100% da API pública.
+- Documentação completa bilíngue (EN + PT-BR) em `docs/`, `README.md` e `README.pt-BR.md`.
+- Suíte de auditoria e regressão (`crates/quildoc/tests/audit_tests.rs`, 46 testes no workspace).
+
+## [0.1.0] - 2026-12-17
 
 ### Added
 - **Workspace modular (`edition = "2024"`, MSRV `1.85`, `#![forbid(unsafe_code)]`):**

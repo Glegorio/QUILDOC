@@ -43,11 +43,21 @@ pub struct XlsxWorkbook<R: Read + Seek> {
 
 impl XlsxWorkbook<std::fs::File> {
     /// Opens an `.xlsx` workbook directly from a filesystem path using default [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Io`] if the file cannot be opened, or another
+    /// [`OoxmlError`] if the workbook is malformed or exceeds default limits.
     pub fn open_file(path: impl AsRef<std::path::Path>) -> Result<Self, OoxmlError> {
         Self::open_file_with_limits(path, SecurityLimits::default())
     }
 
     /// Opens an `.xlsx` workbook directly from a filesystem path with custom [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Io`] on filesystem error, [`OoxmlError::SecurityLimitExceeded`]
+    /// if `limits` are breached, or [`OoxmlError::Zip`] / [`OoxmlError::Xml`] on invalid content.
     pub fn open_file_with_limits(
         path: impl AsRef<std::path::Path>,
         limits: SecurityLimits,
@@ -59,11 +69,21 @@ impl XlsxWorkbook<std::fs::File> {
 
 impl<'a> XlsxWorkbook<Cursor<&'a [u8]>> {
     /// Opens an XLSX workbook from an in-memory byte slice using default [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError`] if `bytes` is not a valid `.xlsx` package or
+    /// exceeds default security limits.
     pub fn from_bytes(bytes: &'a [u8]) -> Result<Self, OoxmlError> {
         Self::from_bytes_with_limits(bytes, SecurityLimits::default())
     }
 
     /// Opens an XLSX workbook from an in-memory byte slice with custom [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::SecurityLimitExceeded`] if `limits` are breached,
+    /// or [`OoxmlError::Zip`] / [`OoxmlError::Xml`] / [`OoxmlError::InvalidPath`] on invalid input.
     pub fn from_bytes_with_limits(
         bytes: &'a [u8],
         limits: SecurityLimits,
@@ -75,11 +95,21 @@ impl<'a> XlsxWorkbook<Cursor<&'a [u8]>> {
 
 impl<R: Read + Seek> XlsxWorkbook<R> {
     /// Opens an XLSX workbook from a seekable reader using default [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError`] if the archive is malformed, missing `xl/workbook.xml`,
+    /// or exceeds default security limits.
     pub fn open(reader: R) -> Result<Self, OoxmlError> {
         Self::open_with_limits(reader, SecurityLimits::default())
     }
 
     /// Opens an XLSX workbook from a seekable reader with custom [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::SecurityLimitExceeded`] if `limits` are breached,
+    /// or [`OoxmlError::Zip`] / [`OoxmlError::Xml`] / [`OoxmlError::MissingPart`] on failure.
     pub fn open_with_limits(reader: R, limits: SecurityLimits) -> Result<Self, OoxmlError> {
         let pkg = OoxmlPackage::open(reader, limits)?;
         Self::from_package(pkg)
@@ -156,6 +186,12 @@ impl<R: Read + Seek> XlsxWorkbook<R> {
     ///
     /// For very large worksheets, prefer [`XlsxWorkbook::stream_sheet`] to
     /// process rows incrementally without holding all rows in memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::MissingPart`] if no sheet named `name` exists,
+    /// [`OoxmlError::SecurityLimitExceeded`] if worksheet size or XML depth
+    /// limits are exceeded, or [`OoxmlError::Xml`] on malformed worksheet XML.
     pub fn read_sheet(&mut self, name: &str) -> Result<(Sheet, Diagnostics), OoxmlError> {
         let info = self
             .sheets
@@ -191,6 +227,12 @@ impl<R: Read + Seek> XlsxWorkbook<R> {
     }
 
     /// Opens an incremental row reader ([`XlsxStreamReader`]) for a single worksheet by name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::MissingPart`] if no sheet named `name` exists or
+    /// its target XML part is missing, or [`OoxmlError::SecurityLimitExceeded`]
+    /// if the worksheet entry exceeds configured size or ratio limits.
     pub fn stream_sheet(&mut self, name: &str) -> Result<XlsxStreamReader<'_, R>, OoxmlError> {
         let sheet_path = self
             .sheets
@@ -409,6 +451,16 @@ impl<R: Read> XlsxStreamReader<'_, R> {
                     part: self.part.clone(),
                     source,
                 })?;
+
+            if self.reader.buffer_position() > self.max_part_bytes {
+                return Err(OoxmlError::SecurityLimitExceeded {
+                    limit: "max_part_bytes",
+                    details: format!(
+                        "worksheet '{}' exceeded limit of {} bytes",
+                        self.part, self.max_part_bytes
+                    ),
+                });
+            }
 
             match event {
                 Event::Start(e) => {

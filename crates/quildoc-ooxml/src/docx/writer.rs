@@ -36,6 +36,11 @@ impl DocumentWriter for DocxWriter {
 
 impl DocxWriter {
     /// Serializes a [`Document`] and saves it directly to a `.docx` file path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Core`] if `document` fails validation, or
+    /// [`OoxmlError::Io`] / [`OoxmlError::Zip`] if creating or writing the file fails.
     pub fn save(
         document: &Document,
         path: impl AsRef<std::path::Path>,
@@ -45,6 +50,11 @@ impl DocxWriter {
     }
 
     /// Serializes a [`Document`] directly into an in-memory `.docx` byte vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Core`] if `document` fails validation, or
+    /// [`OoxmlError::Zip`] if ZIP archive generation fails.
     pub fn write_to_bytes(document: &Document) -> Result<(Vec<u8>, Diagnostics), OoxmlError> {
         let mut cursor = Cursor::new(Vec::new());
         let diagnostics = Self::write_seek(document, &mut cursor)?;
@@ -52,6 +62,11 @@ impl DocxWriter {
     }
 
     /// Serializes a [`Document`] into a seekable writer (`Write + Seek`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Core`] if `document` fails validation, or
+    /// [`OoxmlError::Zip`] / [`OoxmlError::Io`] if writing to `writer` fails.
     #[allow(clippy::too_many_lines)]
     pub fn write_seek<W: Write + Seek>(
         document: &Document,
@@ -437,10 +452,8 @@ fn render_document_xml(
     );
 
     let mut doc_pr_id = 1u32;
+    let total_sections = doc.sections.len();
     for (idx, section) in doc.sections.iter().enumerate() {
-        if idx > 0 {
-            out.push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);
-        }
         render_blocks(
             &section.blocks,
             doc,
@@ -449,13 +462,29 @@ fn render_document_xml(
             &mut doc_pr_id,
             &mut out,
         );
+        // Intermediate sections terminate with a paragraph-level <w:sectPr> (BUG-003).
+        if idx + 1 < total_sections {
+            out.push_str("<w:p><w:pPr>");
+            let (hdr, ftr) = if idx == 0 {
+                (header_rel_id, footer_rel_id)
+            } else {
+                (None, None)
+            };
+            render_sect_pr(section.page_setup, hdr, ftr, &mut out);
+            out.push_str("</w:pPr></w:p>");
+        }
     }
 
-    let page_setup = doc
+    let last_setup = doc
         .sections
-        .first()
+        .last()
         .map_or_else(PageSetup::a4, |s: &Section| s.page_setup);
-    render_sect_pr(page_setup, header_rel_id, footer_rel_id, &mut out);
+    let (final_hdr, final_ftr) = if total_sections <= 1 {
+        (header_rel_id, footer_rel_id)
+    } else {
+        (None, None)
+    };
+    render_sect_pr(last_setup, final_hdr, final_ftr, &mut out);
 
     out.push_str("</w:body></w:document>");
     out

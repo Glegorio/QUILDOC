@@ -25,6 +25,12 @@ impl<'a> LayoutEngine<'a> {
     }
 
     /// Validates and lays out `document` into a paginated [`LayoutTree`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LayoutError::Core`] if `document` fails structural validation
+    /// (`Document::validate`) or stylesheet inheritance resolution (such as a
+    /// missing style or inheritance cycle).
     pub fn layout(&self, document: &Document) -> Result<LayoutTree, LayoutError> {
         document.validate()?;
 
@@ -648,58 +654,64 @@ impl<'a> LayoutEngine<'a> {
         let metrics = self.fonts.metrics(font_id, style.font_size);
         let line_h = Pt::new(style.font_size.get() * line_height_mult);
 
-        for token in split_preserving_whitespace(text) {
-            let token_w = self.fonts.measure_text(font_id, style.font_size, token);
+        for raw_token in split_preserving_whitespace(text) {
+            // Soft-break single words wider than max_width by character boundary (BUG-004).
+            let sub_tokens = split_oversized_token(raw_token, max_width, |s| {
+                self.fonts.measure_text(font_id, style.font_size, s)
+            });
+            for token in sub_tokens {
+                let token_w = self.fonts.measure_text(font_id, style.font_size, token);
 
-            if !current.fragments.is_empty()
-                && !token.trim().is_empty()
-                && current.width.get() + token_w.get() > max_width.get()
-            {
-                let finished = std::mem::replace(current, WrappedLine::empty());
-                lines.push(finished);
-            }
+                if !current.fragments.is_empty()
+                    && !token.trim().is_empty()
+                    && current.width.get() + token_w.get() > max_width.get()
+                {
+                    let finished = std::mem::replace(current, WrappedLine::empty());
+                    lines.push(finished);
+                }
 
-            // Skip leading whitespace on a freshly wrapped line.
-            if current.fragments.is_empty() && token.trim().is_empty() && !lines.is_empty() {
-                continue;
-            }
+                // Skip leading whitespace on a freshly wrapped line.
+                if current.fragments.is_empty() && token.trim().is_empty() && !lines.is_empty() {
+                    continue;
+                }
 
-            current.width += token_w;
-            if line_h.get() > current.height.get() {
-                current.height = line_h;
-            }
-            if metrics.ascent.get() > current.baseline_offset.get() {
-                current.baseline_offset = metrics.ascent;
-            }
+                current.width += token_w;
+                if line_h.get() > current.height.get() {
+                    current.height = line_h;
+                }
+                if metrics.ascent.get() > current.baseline_offset.get() {
+                    current.baseline_offset = metrics.ascent;
+                }
 
-            // Merge adjacent text fragments with identical styling & link target.
-            if let Some(LineFragment::Text {
-                text: prev_text,
-                width: prev_w,
-                font_id: prev_font,
-                font_size: prev_size,
-                color: prev_color,
-                underline: prev_u,
-                link_target: prev_link,
-            }) = current.fragments.last_mut()
-                && *prev_font == font_id
-                && *prev_size == style.font_size
-                && *prev_color == style.color
-                && *prev_u == style.underline
-                && prev_link.as_deref() == link_target
-            {
-                prev_text.push_str(token);
-                *prev_w += token_w;
-            } else {
-                current.fragments.push(LineFragment::Text {
-                    text: token.to_owned(),
-                    width: token_w,
-                    font_id,
-                    font_size: style.font_size,
-                    color: style.color,
-                    underline: style.underline,
-                    link_target: link_target.map(ToOwned::to_owned),
-                });
+                // Merge adjacent text fragments with identical styling & link target.
+                if let Some(LineFragment::Text {
+                    text: prev_text,
+                    width: prev_w,
+                    font_id: prev_font,
+                    font_size: prev_size,
+                    color: prev_color,
+                    underline: prev_u,
+                    link_target: prev_link,
+                }) = current.fragments.last_mut()
+                    && *prev_font == font_id
+                    && *prev_size == style.font_size
+                    && *prev_color == style.color
+                    && *prev_u == style.underline
+                    && prev_link.as_deref() == link_target
+                {
+                    prev_text.push_str(token);
+                    *prev_w += token_w;
+                } else {
+                    current.fragments.push(LineFragment::Text {
+                        text: token.to_owned(),
+                        width: token_w,
+                        font_id,
+                        font_size: style.font_size,
+                        color: style.color,
+                        underline: style.underline,
+                        link_target: link_target.map(ToOwned::to_owned),
+                    });
+                }
             }
         }
     }
@@ -875,6 +887,7 @@ fn emit_table_row(
 }
 
 fn compute_table_columns(table: &Table) -> usize {
+    const MAX_TABLE_COLUMNS: usize = 1_024;
     let from_widths = table.column_widths.len();
     let from_rows = table
         .rows
@@ -883,11 +896,38 @@ fn compute_table_columns(table: &Table) -> usize {
             r.cells
                 .iter()
                 .map(|c| c.col_span.max(1) as usize)
-                .sum::<usize>()
+                .fold(0usize, usize::saturating_add)
         })
         .max()
         .unwrap_or(0);
-    from_widths.max(from_rows)
+    from_widths.max(from_rows).min(MAX_TABLE_COLUMNS)
+}
+
+/// Splits a single oversized non-whitespace token into chunks that fit within `max_width`.
+fn split_oversized_token<F>(token: &str, max_width: Pt, measure: F) -> Vec<&str>
+where
+    F: Fn(&str) -> Pt,
+{
+    if token.trim().is_empty() || measure(token).get() <= max_width.get() {
+        return vec![token];
+    }
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    let mut last_fit = 0usize;
+    for (idx, ch) in token.char_indices() {
+        let next_end = idx + ch.len_utf8();
+        if measure(&token[start..next_end]).get() <= max_width.get() || last_fit == start {
+            last_fit = next_end;
+        } else {
+            parts.push(&token[start..last_fit]);
+            start = last_fit;
+            last_fit = next_end;
+        }
+    }
+    if start < token.len() {
+        parts.push(&token[start..]);
+    }
+    parts
 }
 
 fn resolve_column_widths(table: &Table, num_cols: usize, avail_w: Pt) -> Vec<Pt> {

@@ -46,11 +46,22 @@ impl DocumentReader for DocxReader {
 
 impl DocxReader {
     /// Opens and reads a `.docx` file from a filesystem path using default [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Io`] if the file cannot be opened, or another
+    /// [`OoxmlError`] if the package is invalid or exceeds default security limits.
     pub fn open(path: impl AsRef<std::path::Path>) -> Result<ReadOutput, OoxmlError> {
         Self::open_with_limits(path, SecurityLimits::default())
     }
 
     /// Opens and reads a `.docx` file from a filesystem path with custom [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Io`] if the file cannot be opened,
+    /// [`OoxmlError::SecurityLimitExceeded`] if `limits` are breached, or
+    /// [`OoxmlError::Zip`] / [`OoxmlError::Xml`] / [`OoxmlError::InvalidPath`] on invalid content.
     pub fn open_with_limits(
         path: impl AsRef<std::path::Path>,
         limits: SecurityLimits,
@@ -60,11 +71,22 @@ impl DocxReader {
     }
 
     /// Reads a DOCX document from a seekable reader using default [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError`] if the ZIP archive or XML parts are invalid, a
+    /// required part is missing, or default security limits are exceeded.
     pub fn read_seek<R: Read + Seek>(reader: R) -> Result<ReadOutput, OoxmlError> {
         Self::read_seek_with_limits(reader, SecurityLimits::default())
     }
 
     /// Reads a DOCX document from a seekable reader with custom [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::SecurityLimitExceeded`] if `limits` are breached,
+    /// [`OoxmlError::InvalidPath`] on unsafe paths, or [`OoxmlError::Zip`] /
+    /// [`OoxmlError::Xml`] / [`OoxmlError::MissingPart`] on malformed archives.
     pub fn read_seek_with_limits<R: Read + Seek>(
         reader: R,
         limits: SecurityLimits,
@@ -74,11 +96,21 @@ impl DocxReader {
     }
 
     /// Reads a DOCX document directly from an in-memory byte slice using default [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError`] if `bytes` is not a valid `.docx` package or
+    /// exceeds default security limits.
     pub fn read_bytes(bytes: &[u8]) -> Result<ReadOutput, OoxmlError> {
         Self::read_bytes_with_limits(bytes, SecurityLimits::default())
     }
 
     /// Reads a DOCX document from an in-memory byte slice with custom [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::SecurityLimitExceeded`] if `limits` are breached,
+    /// or [`OoxmlError::Zip`] / [`OoxmlError::Xml`] / [`OoxmlError::InvalidPath`] on invalid input.
     pub fn read_bytes_with_limits(
         bytes: &[u8],
         limits: SecurityLimits,
@@ -88,6 +120,12 @@ impl DocxReader {
     }
 
     /// Reads a DOCX document from a sequential stream with custom [`SecurityLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::SecurityLimitExceeded`] if the stream exceeds
+    /// `limits.max_archive_bytes` or any inner part breaches `limits`, or
+    /// [`OoxmlError::Io`] / [`OoxmlError::Zip`] / [`OoxmlError::Xml`] on failure.
     pub fn read_with_limits<R: Read>(
         reader: R,
         limits: SecurityLimits,
@@ -252,41 +290,49 @@ fn parse_docx_package<R: Read + Seek>(pkg: &mut OoxmlPackage<R>) -> Result<ReadO
 
     let parsed = parse_story_xml(&doc_bytes, &doc_part, &doc_rels, &mut ctx, true)?;
 
-    // Build section(s) from parsed blocks and page setup.
-    let mut section = Section::new(parsed.page_setup.unwrap_or_else(PageSetup::a4));
-    section.blocks = parsed.blocks;
+    // Build all parsed sections (supports multi-section Portrait/Landscape documents).
+    for parsed_sec in parsed.sections {
+        let mut section = Section::new(parsed_sec.page_setup.unwrap_or_else(PageSetup::a4));
+        section.blocks = parsed_sec.blocks;
 
-    // Load default header if referenced.
-    if let Some(hdr_rid) = parsed.header_rel_id
-        && let Some(rel) = doc_rels.get(&hdr_rid)
-        && !rel.is_external
-    {
-        let hdr_path = resolve_target(&doc_part, &rel.target)?;
-        if let Some(hdr_bytes) = ctx.pkg.read_part_optional(&hdr_path)? {
-            let hdr_rels = ctx.pkg.part_relationships(&hdr_path)?;
-            let hdr_story = parse_story_xml(&hdr_bytes, &hdr_path, &hdr_rels, &mut ctx, false)?;
-            section.header = Some(HeaderFooter {
-                blocks: hdr_story.blocks,
-            });
+        if let Some(hdr_rid) = parsed_sec.header_rel_id
+            && let Some(rel) = doc_rels.get(&hdr_rid)
+            && !rel.is_external
+        {
+            let hdr_path = resolve_target(&doc_part, &rel.target)?;
+            if let Some(hdr_bytes) = ctx.pkg.read_part_optional(&hdr_path)? {
+                let hdr_rels = ctx.pkg.part_relationships(&hdr_path)?;
+                let hdr_story = parse_story_xml(&hdr_bytes, &hdr_path, &hdr_rels, &mut ctx, false)?;
+                section.header = Some(HeaderFooter {
+                    blocks: hdr_story
+                        .sections
+                        .into_iter()
+                        .flat_map(|s| s.blocks)
+                        .collect(),
+                });
+            }
         }
-    }
 
-    // Load default footer if referenced.
-    if let Some(ftr_rid) = parsed.footer_rel_id
-        && let Some(rel) = doc_rels.get(&ftr_rid)
-        && !rel.is_external
-    {
-        let ftr_path = resolve_target(&doc_part, &rel.target)?;
-        if let Some(ftr_bytes) = ctx.pkg.read_part_optional(&ftr_path)? {
-            let ftr_rels = ctx.pkg.part_relationships(&ftr_path)?;
-            let ftr_story = parse_story_xml(&ftr_bytes, &ftr_path, &ftr_rels, &mut ctx, false)?;
-            section.footer = Some(HeaderFooter {
-                blocks: ftr_story.blocks,
-            });
+        if let Some(ftr_rid) = parsed_sec.footer_rel_id
+            && let Some(rel) = doc_rels.get(&ftr_rid)
+            && !rel.is_external
+        {
+            let ftr_path = resolve_target(&doc_part, &rel.target)?;
+            if let Some(ftr_bytes) = ctx.pkg.read_part_optional(&ftr_path)? {
+                let ftr_rels = ctx.pkg.part_relationships(&ftr_path)?;
+                let ftr_story = parse_story_xml(&ftr_bytes, &ftr_path, &ftr_rels, &mut ctx, false)?;
+                section.footer = Some(HeaderFooter {
+                    blocks: ftr_story
+                        .sections
+                        .into_iter()
+                        .flat_map(|s| s.blocks)
+                        .collect(),
+                });
+            }
         }
-    }
 
-    ctx.document.push_section(section);
+        ctx.document.push_section(section);
+    }
 
     Ok(ReadOutput {
         document: ctx.document,
@@ -294,11 +340,15 @@ fn parse_docx_package<R: Read + Seek>(pkg: &mut OoxmlPackage<R>) -> Result<ReadO
     })
 }
 
-struct ParsedStory {
+struct ParsedSection {
     blocks: Vec<Block>,
     page_setup: Option<PageSetup>,
     header_rel_id: Option<String>,
     footer_rel_id: Option<String>,
+}
+
+struct ParsedStory {
+    sections: Vec<ParsedSection>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -423,11 +473,13 @@ impl DrawingState {
 
 #[allow(clippy::struct_excessive_bools)]
 struct StoryParser {
+    completed_sections: Vec<ParsedSection>,
     blocks: Vec<Block>,
     page_setup: Option<PageSetup>,
     header_rel_id: Option<String>,
     footer_rel_id: Option<String>,
     in_sect_pr: bool,
+    pending_section_end: bool,
 
     // Active table stack (supports nested tables cleanly).
     table_stack: Vec<TableBuilder>,
@@ -450,11 +502,13 @@ struct StoryParser {
 impl StoryParser {
     fn new() -> Self {
         Self {
+            completed_sections: Vec::new(),
             blocks: Vec::new(),
             page_setup: None,
             header_rel_id: None,
             footer_rel_id: None,
             in_sect_pr: false,
+            pending_section_end: false,
             table_stack: Vec::new(),
             row_is_header: Vec::new(),
             cell_stack: Vec::new(),
@@ -558,11 +612,15 @@ fn parse_story_xml<R: Read + Seek>(
         }
     }
 
-    Ok(ParsedStory {
+    state.completed_sections.push(ParsedSection {
         blocks: state.blocks,
         page_setup: state.page_setup,
         header_rel_id: state.header_rel_id,
         footer_rel_id: state.footer_rel_id,
+    });
+
+    Ok(ParsedStory {
+        sections: state.completed_sections,
     })
 }
 
@@ -723,6 +781,15 @@ fn handle_start<R: Read + Seek>(
                 && let Ok(span) = val.parse::<u32>()
                 && span >= 1
             {
+                let max_span = ctx.pkg.limits().max_table_span;
+                if span > max_span {
+                    return Err(OoxmlError::SecurityLimitExceeded {
+                        limit: "max_table_span",
+                        details: format!(
+                            "table cell gridSpan {span} exceeds limit {max_span} in '{part}'"
+                        ),
+                    });
+                }
                 cell.cell.col_span = span;
             }
         }
@@ -870,6 +937,7 @@ fn flush_active_run(state: &mut StoryParser) {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn handle_end<R: Read + Seek>(
     name: &[u8],
     part: &str,
@@ -902,7 +970,12 @@ fn handle_end<R: Read + Seek>(
                 }
             }
         }
-        b"sectPr" => state.in_sect_pr = false,
+        b"sectPr" => {
+            state.in_sect_pr = false;
+            if state.in_ppr {
+                state.pending_section_end = true;
+            }
+        }
         b"t" => state.in_text = false,
         b"rPr" => state.in_rpr = false,
         b"r" => {
@@ -932,7 +1005,20 @@ fn handle_end<R: Read + Seek>(
         }
         b"p" => {
             if let Some(para_state) = state.para.take() {
-                state.push_completed_paragraph(para_state, &ctx.numbering);
+                let is_empty_sect_break =
+                    state.pending_section_end && para_state.paragraph.inlines.is_empty();
+                if !is_empty_sect_break {
+                    state.push_completed_paragraph(para_state, &ctx.numbering);
+                }
+            }
+            if state.pending_section_end {
+                state.completed_sections.push(ParsedSection {
+                    blocks: std::mem::take(&mut state.blocks),
+                    page_setup: state.page_setup.take(),
+                    header_rel_id: state.header_rel_id.take(),
+                    footer_rel_id: state.footer_rel_id.take(),
+                });
+                state.pending_section_end = false;
             }
             state.in_ppr = false;
             state.in_num_pr = false;

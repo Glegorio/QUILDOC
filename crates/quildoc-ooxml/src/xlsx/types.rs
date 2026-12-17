@@ -145,9 +145,11 @@ impl XlsxDateTime {
     /// Converts an Excel serial date/time number into [`XlsxDateTime`] using
     /// the workbook's [`DateSystem`] (`1900` or `1904`).
     ///
-    /// Returns `None` if `serial` is non-finite or negative.
+    /// Returns `None` if `serial` is non-finite, negative, or exceeds Excel's
+    /// maximum supported date (`9999-12-31`, serial `2_958_465.999999`).
     pub fn from_excel_serial(serial: f64, system: DateSystem) -> Option<Self> {
-        if !serial.is_finite() || serial < 0.0 {
+        const MAX_EXCEL_SERIAL: f64 = 2_958_466.0;
+        if !serial.is_finite() || serial < 0.0 || serial >= MAX_EXCEL_SERIAL {
             return None;
         }
 

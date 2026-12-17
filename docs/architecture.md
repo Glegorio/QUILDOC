@@ -1,55 +1,52 @@
-# Arquitetura do `quildoc`
+**English** · [Português](architecture.pt-BR.md)
 
-## Visão Geral
+# Workspace Architecture (`quildoc`)
 
-O `quildoc` é organizado como um Cargo Workspace modular centrado em um modelo semântico independente de formato denominado **Document IR**, implementado em `quildoc-ir`.
+## Overview
+
+`quildoc` is structured as a modular Cargo Workspace centered on a format-independent semantic model (**Document IR**) implemented in `quildoc-ir`.
 
 ```text
                  ┌─────────────────┐
-                 │    quildoc-ir   │
+                 │    quildoc-ir   │  Document IR, styles, units (Pt), validation
                  └────────┬────────┘
                           │
           ┌───────────────┼────────────────┐
-          │               │                │
           ▼               ▼                ▼
    ┌────────────┐  ┌─────────────┐  ┌────────────┐
-   │ quildoc-ooxml│  │ quildoc-layout│  │  Extensões │
+   │quildoc-ooxml│  │quildoc-layout│  │ Extensions │
    └────────────┘  └──────┬──────┘  └────────────┘
-                          │
                           ▼
                     ┌───────────┐
-                    │ quildoc-pdf │
+                    │quildoc-pdf│
                     └───────────┘
 
                     ┌───────────┐
-                    │   quildoc   │
-                    │  Facade   │
+                    │  quildoc  │  Facade, CLI, prelude, feature flags
                     └───────────┘
 ```
 
-## Responsabilidades dos Crates
+## Crate Responsibilities
 
-| Crate | Responsabilidade | Estado Atual |
+| Crate | Responsibility | External Direct Deps |
 |---|---|---|
-| `quildoc-ir` | Document IR, unidades tipográficas, estilos e herança, recursos, diagnósticos, erros, manipulação e contratos de I/O | Implementado (v0.1 — Fase 1 concluída) |
-| `quildoc-ooxml` | Leitura/escrita DOCX e leitura (incluindo incremental) XLSX sobre pacotes ZIP/XML | Implementado (Fases 2–3 concluídas) |
-| `quildoc-layout` | Registro de fontes, shaping, quebra de linha, posicionamento e paginação independente de PDF | Implementado (Fase 4 concluída) |
-| `quildoc-pdf` | Emissão de documentos PDF a partir da árvore de layout | Implementado (Fase 5 concluída) |
-| `quildoc` | Fachada pública com reexports, feature flags e `prelude` opcional | Implementado (v0.1 — Fase 1 concluída) |
+| `quildoc-ir` | Document IR, fluent builders, typographic units (`Pt`), 4-level style inheritance, `Arc<[u8]>` resources, diagnostics, `replace_text`, `validate`, I/O traits | **0** (`std` only) |
+| `quildoc-ooxml` | Secure OPC/ZIP layer (`SecurityLimits`), DOCX reader/writer (multi-section), XLSX workbook reader & incremental row streaming (`XlsxStreamReader`) | `zip`, `quick-xml` |
+| `quildoc-layout` | `FontRegistry` (`ttf-parser` + Standard 14 fallback), line wrapping, pagination, multi-page tables with repeating headers, format-independent `LayoutTree` | `ttf-parser` |
+| `quildoc-pdf` | PDF 1.7 emission, Standard 14 & TrueType Unicode embedding (`CIDFontType2` + `ToUnicode`), PNG with alpha `/SMask`, JPEG (`DeviceGray`/`DeviceRGB`/`DeviceCMYK`), safe URI links | `pdf-writer`, `png`, `flate2`, `ttf-parser` |
+| `quildoc` | Public facade, top-level convenience functions, `prelude`, feature flags (`docx`, `xlsx`, `pdf`), and CLI binary | Workspace crates only |
 
-## Regras de Dependência
+## Dependency Rules
 
-1. `quildoc-ir` não depende de nenhum outro crate do workspace nem de bibliotecas nativas.
-2. Crates internos não dependem da fachada `quildoc`.
-3. `quildoc-ooxml` depende apenas de `quildoc-ir` (e de suas dependências puramente Rust de ZIP/XML quando habilitadas na Fase 2).
-4. `quildoc-layout` depende de `quildoc-ir` e não emite PDF.
-5. `quildoc-pdf` depende de `quildoc-ir` e `quildoc-layout`.
+1. `quildoc-ir` has zero external dependencies and never depends on format crates.
+2. Internal crates never depend on the `quildoc` facade.
+3. `quildoc-layout` never depends on `quildoc-pdf`.
 
-## Decisões Arquiteturais (ADRs)
+## Architectural Decision Records (ADRs)
 
-- [ADR-0001: Organização do Cargo Workspace e MSRV](decisions/0001-cargo-workspace.md)
-- [ADR-0002: Ownership e Armazenamento de Recursos no Document IR](decisions/0002-document-ir-ownership.md)
-- [ADR-0003: Estratégia de Parsing OOXML (`zip` e `quick-xml`)](decisions/0003-ooxml-parser-strategy.md)
-- [ADR-0004: Dialeto Ergonômico da API Pública (`quildoc`)](decisions/0004-ergonomic-api-dialect.md)
-- [ADR-0005: Motor de Layout e Tipografia (`quildoc-layout` com `ttf-parser`)](decisions/0005-layout-and-typography.md)
-- [ADR-0006: Backend de Emissão PDF (`quildoc-pdf` com `pdf-writer` e `png`)](decisions/0006-pdf-backend.md)
+- [ADR-0001: Cargo Workspace, MSRV & Feature Flags](decisions/0001-cargo-workspace.md)
+- [ADR-0002: Document IR Ownership & Resource Storage](decisions/0002-document-ir-ownership.md)
+- [ADR-0003: OOXML Parsing Strategy (`zip` & `quick-xml`)](decisions/0003-ooxml-parser-strategy.md)
+- [ADR-0004: Ergonomic Public API Dialect](decisions/0004-ergonomic-api-dialect.md)
+- [ADR-0005: Layout Engine & Typography (`ttf-parser`)](decisions/0005-layout-and-typography.md)
+- [ADR-0006: PDF 1.7 Emission Backend (`pdf-writer` & `png`)](decisions/0006-pdf-backend.md)

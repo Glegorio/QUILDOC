@@ -11,13 +11,27 @@ use crate::error::PdfError;
 /// Maximum image width or height accepted before decoding, guarding against OOM (RNF-003).
 pub const MAX_IMAGE_DIMENSION: u32 = 16_384;
 
+/// Maximum total pixel count (`width * height`) accepted before decoding (SEC-002).
+pub const MAX_IMAGE_PIXELS: u64 = 25_000_000;
+
+/// Maximum decoded pixel buffer size in bytes (`64 MiB`) accepted before allocation (SEC-002).
+pub const MAX_DECODED_IMAGE_BYTES: usize = 64 * 1024 * 1024;
+
+/// Supported JPEG color spaces for direct PDF `DCTDecode` embedding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum JpegColorSpace {
+    Gray,
+    Rgb,
+    Cmyk,
+}
+
 /// Decoded image payload ready for emission as a PDF Image `XObject`.
 pub(crate) enum PdfImageData {
     /// Raw JPEG stream emitted directly with `/Filter /DCTDecode`.
     Jpeg {
         width: u32,
         height: u32,
-        is_grayscale: bool,
+        color_space: JpegColorSpace,
         bytes: Vec<u8>,
     },
     /// Flate-compressed RGB pixels plus optional Flate-compressed 8-bit alpha `SMask`.
@@ -47,10 +61,27 @@ fn prepare_jpeg(bytes: &[u8]) -> Result<PdfImageData, PdfError> {
             reason: format!("JPEG dimensions {width}×{height} out of allowed bounds"),
         });
     }
+    if u64::from(width).saturating_mul(u64::from(height)) > MAX_IMAGE_PIXELS {
+        return Err(PdfError::InvalidImage {
+            reason: format!(
+                "JPEG pixel count ({width}×{height}) exceeds limit of {MAX_IMAGE_PIXELS} pixels"
+            ),
+        });
+    }
+    let color_space = match components {
+        1 => JpegColorSpace::Gray,
+        3 => JpegColorSpace::Rgb,
+        4 => JpegColorSpace::Cmyk,
+        other => {
+            return Err(PdfError::InvalidImage {
+                reason: format!("unsupported JPEG component count: {other}"),
+            });
+        }
+    };
     Ok(PdfImageData::Jpeg {
         width,
         height,
-        is_grayscale: components == 1,
+        color_space,
         bytes: bytes.to_vec(),
     })
 }
@@ -119,8 +150,25 @@ fn prepare_png(bytes: &[u8]) -> Result<PdfImageData, PdfError> {
             ),
         });
     }
+    if u64::from(info.width).saturating_mul(u64::from(info.height)) > MAX_IMAGE_PIXELS {
+        return Err(PdfError::InvalidImage {
+            reason: format!(
+                "PNG pixel count ({}×{}) exceeds limit of {MAX_IMAGE_PIXELS} pixels",
+                info.width, info.height
+            ),
+        });
+    }
 
-    let mut raw = vec![0u8; reader.output_buffer_size()];
+    let output_buf_size = reader.output_buffer_size();
+    if output_buf_size > MAX_DECODED_IMAGE_BYTES {
+        return Err(PdfError::InvalidImage {
+            reason: format!(
+                "PNG decoded buffer ({output_buf_size} bytes) exceeds limit of {MAX_DECODED_IMAGE_BYTES} bytes"
+            ),
+        });
+    }
+
+    let mut raw = vec![0u8; output_buf_size];
     let output_info = reader
         .next_frame(&mut raw)
         .map_err(|err| PdfError::InvalidImage {

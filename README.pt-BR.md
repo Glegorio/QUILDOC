@@ -44,7 +44,7 @@ Todos os formatos convergem para um modelo semântico intermediário independent
 | **XLSX (`quildoc-ooxml`, feature `xlsx`)** | Leitor de workbooks (`XlsxWorkbook`) e iterador incremental de linhas (`XlsxStreamReader`) com listagem de abas e visibilidade (`Visible`, `Hidden`, `VeryHidden`), strings compartilhadas e inline, números, booleanos, células de erro, células mescladas, sistemas de datas `1900`/`1904`, valores em cache de fórmulas e `CellValue::FormulaUncached` explícito. |
 | **Motor de Layout (`quildoc-layout`, feature `pdf`)** | `LayoutTree` independente de formato em coordenadas `Pt` top-down, `FontRegistry` (`ttf-parser` + fallback determinístico Standard 14), quebra automática de linha, alinhamentos, recuos, listas aninhadas, cabeçalhos/rodapés com numeração `{{PAGE}}` / `{{PAGES}}`, paginação automática e divisão de tabelas multipágina com repetição da linha de cabeçalho. |
 | **Backend PDF 1.7 (`quildoc-pdf`, feature `pdf`)** | `PdfRenderer` emitindo PDF 1.7 (`pdf-writer`), fontes Type1 Standard 14 (`WinAnsiEncoding`), incorporação TrueType Unicode (`Type0` / `CIDFontType2` + `ToUnicode` CMap), decodificação PNG com separação de canal alpha `/SMask` (`png`), passthrough direto JPEG (`DCTDecode`), primitivas vetoriais, anotações clicáveis de link URI e metadados. |
-| **Segurança e Diagnósticos** | `SecurityLimits` configurável contra *ZIP bombs* (leitura limitada por fluxo e razão de compressão), *path traversal*, excesso de entradas ZIP, profundidade abusiva de XML e imagens gigantes (`16.384 × 16.384` px máx.). Erros fatais (`Result<_, E>`) são estritamente separados de avisos não fatais (`Diagnostics`). |
+| **Segurança e Diagnósticos** | `SecurityLimits` configurável contra *ZIP bombs* (leitura limitada por fluxo e razão de compressão), *path traversal*, XXE/Billion Laughs, excesso de entradas ZIP, profundidade abusiva de XML, spans gigantes em tabelas (`max_table_span = 1.024`), bombas de pixels em imagens (`25M` pixels / `64 MiB` máx.) e URIs perigosas no PDF (`javascript:`, `data:`). Erros fatais (`Result<_, E>`) são estritamente separados de avisos não fatais (`Diagnostics`). |
 
 ---
 
@@ -209,6 +209,7 @@ let limits = SecurityLimits {
     max_total_uncompressed_bytes: 32 * 1024 * 1024,
     max_compression_ratio: 100,
     max_xml_depth: 128,
+    max_table_span: 1_024,
 };
 
 let output = DocxReader::open_with_limits("upload.docx", limits)?;
@@ -286,17 +287,18 @@ Consulte [docs/benchmarks.md](docs/benchmarks.md) para metodologia e condições
 
 ## Documentação
 
-- [Guia de Referência da API](docs/referencia-api.md)
-- [Arquitetura do Workspace](docs/architecture.md)
-- [Especificação do Document IR](docs/document-ir.md)
-- [Matriz de Compatibilidade](docs/compatibility.md)
-- [Modelo de Segurança](docs/security.md)
-- [Benchmarks](docs/benchmarks.md)
+- [Guia de Referência da API](docs/referencia-api.md) ([EN](docs/api-reference.md))
+- [Arquitetura do Workspace](docs/architecture.pt-BR.md) ([EN](docs/architecture.md))
+- [Especificação do Document IR](docs/document-ir.pt-BR.md) ([EN](docs/document-ir.md))
+- [Matriz de Compatibilidade](docs/compatibility.pt-BR.md) ([EN](docs/compatibility.md))
+- [Modelo de Segurança e Hardening](docs/security.pt-BR.md) ([EN](docs/security.md))
+- [Relatório de Auditoria Funcional e de Segurança](docs/audit-report.pt-BR.md) ([EN](docs/audit-report.md))
+- [Benchmarks](docs/benchmarks.pt-BR.md) ([EN](docs/benchmarks.md))
 - [Changelog](CHANGELOG.md)
 
 ## Segurança
 
-Consulte [docs/security.md](docs/security.md) para detalhes do modelo de ameaças, proteção contra ZIP bombs, validação de *path traversal*, limites de profundidade XML e limites de decodificação de imagens.
+Consulte [docs/security.pt-BR.md](docs/security.pt-BR.md) para detalhes do modelo de ameaças, proteção contra ZIP bombs, *path traversal*, XXE, spans gigantes de tabela, limites de decodificação de imagens e validação de URIs PDF.
 
 ## Licença
 

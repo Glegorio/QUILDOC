@@ -86,6 +86,13 @@ pub struct OoxmlPackage<R: Read + Seek> {
 
 impl<'a> OoxmlPackage<Cursor<&'a [u8]>> {
     /// Opens an OOXML package directly from an in-memory byte slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::SecurityLimitExceeded`] if `bytes` exceeds
+    /// `limits.max_archive_bytes` or `limits.max_entries`, [`OoxmlError::InvalidPath`]
+    /// if any ZIP entry contains path traversal or illegal characters, or
+    /// [`OoxmlError::Zip`] / [`OoxmlError::Xml`] if the archive is malformed.
     pub fn from_bytes(bytes: &'a [u8], limits: SecurityLimits) -> Result<Self, OoxmlError> {
         if bytes.len() as u64 > limits.max_archive_bytes {
             return Err(OoxmlError::SecurityLimitExceeded {
@@ -103,6 +110,13 @@ impl<'a> OoxmlPackage<Cursor<&'a [u8]>> {
 
 impl<R: Read + Seek> OoxmlPackage<R> {
     /// Opens and validates an OOXML ZIP archive from a seekable reader.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Zip`] if the archive cannot be opened,
+    /// [`OoxmlError::SecurityLimitExceeded`] if entry count or `[Content_Types].xml`
+    /// exceeds `limits`, [`OoxmlError::InvalidPath`] if any entry path is unsafe,
+    /// or [`OoxmlError::Xml`] if `[Content_Types].xml` is malformed.
     pub fn open(reader: R, limits: SecurityLimits) -> Result<Self, OoxmlError> {
         let mut archive = ZipArchive::new(reader)?;
 
@@ -149,6 +163,13 @@ impl<R: Read + Seek> OoxmlPackage<R> {
     }
 
     /// Reads a required part by normalized path, enforcing all security limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::MissingPart`] if `part_path` does not exist,
+    /// [`OoxmlError::InvalidPath`] if `part_path` is unsafe,
+    /// [`OoxmlError::SecurityLimitExceeded`] if size or compression ratio limits
+    /// are exceeded, or [`OoxmlError::Zip`] / [`OoxmlError::Io`] on read failure.
     pub fn read_part(&mut self, part_path: &str) -> Result<Vec<u8>, OoxmlError> {
         self.read_part_optional(part_path)?
             .ok_or_else(|| OoxmlError::MissingPart {
@@ -157,6 +178,13 @@ impl<R: Read + Seek> OoxmlPackage<R> {
     }
 
     /// Reads an optional part by normalized path, returning `Ok(None)` if absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::InvalidPath`] if `part_path` is unsafe,
+    /// [`OoxmlError::SecurityLimitExceeded`] if part size, compression ratio, or
+    /// cumulative uncompressed bytes exceed `limits`, or [`OoxmlError::Zip`] /
+    /// [`OoxmlError::Io`] on decompression failure.
     pub fn read_part_optional(&mut self, part_path: &str) -> Result<Option<Vec<u8>>, OoxmlError> {
         let normalized = normalize_part_path(part_path)?;
         let entry = match self.archive.by_name(&normalized) {
@@ -225,6 +253,11 @@ impl<R: Read + Seek> OoxmlPackage<R> {
     }
 
     /// Reads the root package relationships (`_rels/.rels`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::Xml`] if `_rels/.rels` is malformed or
+    /// [`OoxmlError::SecurityLimitExceeded`] if size or XML depth limits are exceeded.
     pub fn root_relationships(&mut self) -> Result<Relationships, OoxmlError> {
         let Some(bytes) = self.read_part_optional("_rels/.rels")? else {
             return Ok(Relationships::default());
@@ -234,6 +267,12 @@ impl<R: Read + Seek> OoxmlPackage<R> {
 
     /// Reads the relationships part associated with `part_path` (e.g.
     /// `word/document.xml` -> `word/_rels/document.xml.rels`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::InvalidPath`] if `part_path` is unsafe,
+    /// [`OoxmlError::Xml`] if the `.rels` XML is malformed, or
+    /// [`OoxmlError::SecurityLimitExceeded`] if size or XML depth limits are exceeded.
     pub fn part_relationships(&mut self, part_path: &str) -> Result<Relationships, OoxmlError> {
         let rels_path = rels_path_for(part_path)?;
         let Some(bytes) = self.read_part_optional(&rels_path)? else {
@@ -364,6 +403,11 @@ pub(crate) fn normalize_part_path(path: &str) -> Result<String, OoxmlError> {
 }
 
 /// Resolves a relationship `target` relative to `base_part` (or package root if `base_part` is empty).
+///
+/// # Errors
+///
+/// Returns [`OoxmlError::InvalidPath`] if `target` contains backslashes, NUL
+/// bytes, or attempts to traverse above the package root (`..`).
 pub fn resolve_target(base_part: &str, target: &str) -> Result<String, OoxmlError> {
     if target.contains('\0') || target.contains('\\') {
         return Err(OoxmlError::InvalidPath {

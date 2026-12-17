@@ -13,7 +13,7 @@ use quildoc_layout::{FontId, FontRegistry, LayoutEngine, LayoutItem, LayoutTree,
 use ttf_parser::Face;
 
 use crate::error::PdfError;
-use crate::image::{PdfImageData, prepare_pdf_image, zlib_compress};
+use crate::image::{JpegColorSpace, PdfImageData, prepare_pdf_image, zlib_compress};
 
 /// Renders `quildoc_ir::Document` (via `quildoc-layout`) into PDF 1.7 bytes.
 pub struct PdfRenderer<'a> {
@@ -27,12 +27,22 @@ impl<'a> PdfRenderer<'a> {
     }
 
     /// Lays out and renders `document` into PDF 1.7 bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PdfError::Layout`] if document validation or layout fails, or
+    /// [`PdfError::Io`] if stream compression fails.
     pub fn render(&self, document: &Document) -> Result<Vec<u8>, PdfError> {
         let (bytes, _) = self.render_with_diagnostics(document)?;
         Ok(bytes)
     }
 
     /// Lays out and renders `document` into PDF 1.7 bytes, returning non-fatal [`Diagnostics`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PdfError::Layout`] if document validation or layout fails, or
+    /// [`PdfError::Io`] if stream compression fails.
     pub fn render_with_diagnostics(
         &self,
         document: &Document,
@@ -44,6 +54,11 @@ impl<'a> PdfRenderer<'a> {
     }
 
     /// Lays out, renders, and saves `document` directly to a `.pdf` file path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PdfError::Layout`] if document validation or layout fails, or
+    /// [`PdfError::Io`] if writing the `.pdf` file to disk fails.
     pub fn save(
         &self,
         document: &Document,
@@ -55,6 +70,12 @@ impl<'a> PdfRenderer<'a> {
     }
 
     /// Emits PDF 1.7 bytes from a pre-computed [`LayoutTree`] and its source [`Document`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PdfError::Io`] if zlib compression of content streams, fonts,
+    /// or image data fails. Invalid images are skipped with a non-fatal
+    /// diagnostic in `diagnostics` rather than aborting emission.
     #[allow(clippy::too_many_lines)]
     pub fn render_layout(
         &self,
@@ -149,17 +170,23 @@ impl<'a> PdfRenderer<'a> {
                     Ok(PdfImageData::Jpeg {
                         width,
                         height,
-                        is_grayscale,
+                        color_space,
                         bytes,
                     }) => {
                         let mut xobj = pdf.image_xobject(*img_ref, &bytes);
                         xobj.filter(Filter::DctDecode);
                         xobj.width(i32::try_from(width).unwrap_or(1));
                         xobj.height(i32::try_from(height).unwrap_or(1));
-                        if is_grayscale {
-                            xobj.color_space().device_gray();
-                        } else {
-                            xobj.color_space().device_rgb();
+                        match color_space {
+                            JpegColorSpace::Gray => {
+                                xobj.color_space().device_gray();
+                            }
+                            JpegColorSpace::Rgb => {
+                                xobj.color_space().device_rgb();
+                            }
+                            JpegColorSpace::Cmyk => {
+                                xobj.color_space().device_cmyk();
+                            }
                         }
                         xobj.bits_per_component(8);
                         xobj.finish();
@@ -314,12 +341,20 @@ impl<'a> PdfRenderer<'a> {
                         }
                     }
                     LayoutItem::Link(link) => {
-                        if !link.target.is_empty() {
+                        if is_safe_pdf_uri(&link.target) {
                             let y1 = page_h - link.y.get() - link.height.get();
                             let y2 = page_h - link.y.get();
                             link_annots.push((
                                 Rect::new(link.x.get(), y1, link.x.get() + link.width.get(), y2),
                                 link.target.clone(),
+                            ));
+                        } else if !link.target.is_empty() {
+                            diagnostics.push(Diagnostic::warning(
+                                DiagnosticCode::UnsupportedPdfFeature,
+                                format!(
+                                    "blocked unsafe or malformed PDF link URI '{}'",
+                                    link.target
+                                ),
                             ));
                         }
                     }
@@ -540,6 +575,16 @@ fn encode_cid_glyphs(text: &str, glyphs: Option<&BTreeMap<char, u16>>) -> Vec<u8
         out.extend_from_slice(&gid.to_be_bytes());
     }
     out
+}
+
+/// Validates that a PDF URI action target is safe (allows `http://`, `https://`,
+/// and `mailto:` without control characters, blocking `javascript:`, `data:`, etc.).
+fn is_safe_pdf_uri(uri: &str) -> bool {
+    if uri.is_empty() || uri.bytes().any(|b| b < 0x20 || b == 0x7F) {
+        return false;
+    }
+    let lower = uri.trim_start().to_ascii_lowercase();
+    lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")
 }
 
 /// Encodes UTF-8 text to Windows-1252 (`WinAnsiEncoding`) for PDF Standard 14 fonts.

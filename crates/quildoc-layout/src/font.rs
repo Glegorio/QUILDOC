@@ -106,6 +106,11 @@ impl FontRegistry {
     }
 
     /// Loads and validates a TrueType/OpenType font from bytes under `name`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LayoutError::InvalidFont`] if `bytes` cannot be parsed as a
+    /// valid TrueType/OpenType face or declares `units_per_em == 0`.
     pub fn load_bytes(
         &mut self,
         name: impl Into<String>,
@@ -150,6 +155,11 @@ impl FontRegistry {
     }
 
     /// Loads a TrueType/OpenType font directly from a filesystem path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LayoutError::Io`] if the file cannot be read from disk, or
+    /// [`LayoutError::InvalidFont`] if the file is not a valid TrueType/OpenType font.
     pub fn load_file(
         &mut self,
         name: impl Into<String>,

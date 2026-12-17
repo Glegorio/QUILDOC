@@ -22,6 +22,10 @@ pub struct SecurityLimits {
     /// Maximum XML element nesting depth.
     /// Default: `256`.
     pub max_xml_depth: usize,
+    /// Maximum allowed table cell `gridSpan` / `row_span` accepted when parsing
+    /// untrusted DOCX tables, guarding against OOM layout allocations.
+    /// Default: `1_024`.
+    pub max_table_span: u32,
 }
 
 impl Default for SecurityLimits {
@@ -33,6 +37,7 @@ impl Default for SecurityLimits {
             max_total_uncompressed_bytes: 128 * 1024 * 1024,
             max_compression_ratio: 100,
             max_xml_depth: 256,
+            max_table_span: 1_024,
         }
     }
 }

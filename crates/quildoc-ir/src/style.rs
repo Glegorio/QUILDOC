@@ -594,6 +594,12 @@ impl Stylesheet {
 
     /// Resolves the effective [`ResolvedParagraphStyle`] using the 4-level precedence order:
     /// defaults -> named style inheritance chain -> block direct formatting.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::MissingStyle`] if `style_id` or any `based_on`
+    /// ancestor does not exist in this stylesheet, or
+    /// [`CoreError::StyleInheritanceCycle`] if `based_on` forms a cycle.
     pub fn resolve_paragraph_style(
         &self,
         style_id: Option<&StyleId>,
@@ -613,6 +619,12 @@ impl Stylesheet {
     /// Resolves the effective [`ResolvedTextStyle`] using the 4-level precedence order:
     /// defaults -> paragraph named style -> block direct formatting -> inline named style ->
     /// inline direct formatting.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::MissingStyle`] if any referenced style or ancestor
+    /// does not exist, or [`CoreError::StyleInheritanceCycle`] if style
+    /// inheritance forms a cycle.
     pub fn resolve_text_style(
         &self,
         paragraph_style_id: Option<&StyleId>,

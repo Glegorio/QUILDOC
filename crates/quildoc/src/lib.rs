@@ -30,6 +30,11 @@ pub use quildoc_pdf as pdf;
 ///
 /// For non-fatal diagnostics or custom [`quildoc_ooxml::SecurityLimits`], use
 /// [`quildoc_ooxml::DocxReader::open`] or [`quildoc_ooxml::DocxReader::open_with_limits`].
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError`] if the file cannot be opened, the ZIP
+/// or XML structure is invalid, or default security limits are exceeded.
 #[cfg(feature = "docx")]
 pub fn read_docx(
     path: impl AsRef<std::path::Path>,
@@ -38,12 +43,22 @@ pub fn read_docx(
 }
 
 /// Reads a `.docx` document directly from in-memory bytes.
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError`] if `bytes` is not a valid `.docx`
+/// archive, contains malformed XML, or exceeds default security limits.
 #[cfg(feature = "docx")]
 pub fn read_docx_bytes(bytes: &[u8]) -> Result<quildoc_ir::Document, quildoc_ooxml::OoxmlError> {
     Ok(quildoc_ooxml::DocxReader::read_bytes(bytes)?.into_document())
 }
 
 /// Validates and saves a [`quildoc_ir::Document`] to a `.docx` file on disk.
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError::Core`] if `document` fails validation,
+/// or [`quildoc_ooxml::OoxmlError::Io`] / [`quildoc_ooxml::OoxmlError::Zip`] on write failure.
 #[cfg(feature = "docx")]
 pub fn write_docx(
     document: &quildoc_ir::Document,
@@ -54,6 +69,11 @@ pub fn write_docx(
 }
 
 /// Validates and serializes a [`quildoc_ir::Document`] into `.docx` bytes in memory.
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError::Core`] if `document` fails validation,
+/// or [`quildoc_ooxml::OoxmlError::Zip`] if archive serialization fails.
 #[cfg(feature = "docx")]
 pub fn to_docx_bytes(
     document: &quildoc_ir::Document,
@@ -63,6 +83,11 @@ pub fn to_docx_bytes(
 }
 
 /// Opens an `.xlsx` workbook from disk for reading or incremental streaming.
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError`] if the file cannot be opened, is not
+/// a valid `.xlsx` package, or exceeds default security limits.
 #[cfg(feature = "xlsx")]
 pub fn open_xlsx(
     path: impl AsRef<std::path::Path>,
@@ -71,6 +96,11 @@ pub fn open_xlsx(
 }
 
 /// Opens an `.xlsx` workbook directly from in-memory bytes.
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError`] if `bytes` is not a valid `.xlsx`
+/// package, contains malformed XML, or exceeds default security limits.
 #[cfg(feature = "xlsx")]
 pub fn open_xlsx_bytes(
     bytes: &[u8],
@@ -79,6 +109,11 @@ pub fn open_xlsx_bytes(
 }
 
 /// Renders a [`quildoc_ir::Document`] to PDF 1.7 bytes using a custom [`quildoc_layout::FontRegistry`].
+///
+/// # Errors
+///
+/// Returns [`quildoc_pdf::PdfError::Layout`] if document validation or layout
+/// fails, or [`quildoc_pdf::PdfError::Io`] if stream compression fails.
 #[cfg(feature = "pdf")]
 pub fn to_pdf(
     document: &quildoc_ir::Document,
@@ -88,6 +123,11 @@ pub fn to_pdf(
 }
 
 /// Renders a [`quildoc_ir::Document`] to PDF 1.7 bytes using default built-in fonts (zero-config).
+///
+/// # Errors
+///
+/// Returns [`quildoc_pdf::PdfError::Layout`] if document validation or layout
+/// fails, or [`quildoc_pdf::PdfError::Io`] if stream compression fails.
 #[cfg(feature = "pdf")]
 pub fn to_pdf_default(document: &quildoc_ir::Document) -> Result<Vec<u8>, quildoc_pdf::PdfError> {
     let fonts = quildoc_layout::FontRegistry::new();
@@ -95,6 +135,11 @@ pub fn to_pdf_default(document: &quildoc_ir::Document) -> Result<Vec<u8>, quildo
 }
 
 /// Renders and saves a [`quildoc_ir::Document`] to a `.pdf` file on disk using custom fonts.
+///
+/// # Errors
+///
+/// Returns [`quildoc_pdf::PdfError::Layout`] if document validation or layout
+/// fails, or [`quildoc_pdf::PdfError::Io`] if writing the file fails.
 #[cfg(feature = "pdf")]
 pub fn write_pdf(
     document: &quildoc_ir::Document,
@@ -106,6 +151,11 @@ pub fn write_pdf(
 }
 
 /// Renders and saves a [`quildoc_ir::Document`] to a `.pdf` file on disk using default built-in fonts.
+///
+/// # Errors
+///
+/// Returns [`quildoc_pdf::PdfError::Layout`] if document validation or layout
+/// fails, or [`quildoc_pdf::PdfError::Io`] if writing the file fails.
 #[cfg(feature = "pdf")]
 pub fn write_pdf_default(
     document: &quildoc_ir::Document,

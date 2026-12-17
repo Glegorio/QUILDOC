@@ -23,7 +23,7 @@
 [CLI](#cli) ·
 [Architecture](#architecture) ·
 [Benchmarks](#benchmarks) ·
-[API Reference](docs/referencia-api.md)
+[API Reference](docs/api-reference.md)
 
 </div>
 
@@ -44,7 +44,7 @@ All formats converge on a format-independent semantic model (**Document IR**) in
 | **XLSX (`quildoc-ooxml`, feature `xlsx`)** | Workbook reader (`XlsxWorkbook`) and streaming row iterator (`XlsxStreamReader`) supporting sheet listing and visibility states (`Visible`, `Hidden`, `VeryHidden`), shared and inline strings, numbers, booleans, error cells, merged ranges, `1900`/`1904` date systems, cached formula values, and explicit `CellValue::FormulaUncached` reporting. |
 | **Layout Engine (`quildoc-layout`, feature `pdf`)** | Format-independent `LayoutTree` with top-down `Pt` coordinates, `FontRegistry` (`ttf-parser` + deterministic Standard 14 fallback), word-wrapping line breaking, alignments, indents, nested lists, running headers/footers with `{{PAGE}}` / `{{PAGES}}` counters, automatic pagination, and multi-page table splitting with header row repetition. |
 | **PDF 1.7 Backend (`quildoc-pdf`, feature `pdf`)** | `PdfRenderer` emitting PDF 1.7 streams (`pdf-writer`), Standard 14 Type1 fonts (`WinAnsiEncoding`), embedded TrueType Unicode fonts (`Type0` / `CIDFontType2` + `ToUnicode` CMap), PNG decoding with alpha `/SMask` separation (`png`), direct JPEG passthrough (`DCTDecode`), vector primitives, clickable URI `/Link` annotations, and document metadata. |
-| **Security & Diagnostics** | Configurable `SecurityLimits` guarding against ZIP bombs (streaming byte limits and compression ratio checks), path traversal, excessive archive entries, abusive XML nesting depth, and oversized image dimensions (`16,384 × 16,384` px max). Fatal errors (`Result<_, E>`) are strictly separated from non-fatal `Diagnostics`. |
+| **Security & Diagnostics** | Configurable `SecurityLimits` guarding against ZIP bombs (streaming byte limits and compression ratio checks), path traversal, XXE/Billion Laughs, excessive archive entries, abusive XML nesting depth, giant table spans (`max_table_span = 1,024`), oversized image allocations (`25M` pixels / `64 MiB` max), and unsafe PDF link URIs (`javascript:`, `data:`). Fatal errors (`Result<_, E>`) are strictly separated from non-fatal `Diagnostics`. |
 
 ---
 
@@ -127,7 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Usage Guide
 
-For a complete dictionary of all public functions, structs, and methods with copy-pasteable snippets, see [docs/referencia-api.md](docs/referencia-api.md).
+For a complete dictionary of all public functions, structs, and methods with copy-pasteable snippets, see [docs/api-reference.md](docs/api-reference.md).
 
 ### DOCX Template Processing (Disk and In-Memory)
 
@@ -209,6 +209,7 @@ let limits = SecurityLimits {
     max_total_uncompressed_bytes: 32 * 1024 * 1024,
     max_compression_ratio: 100,
     max_xml_depth: 128,
+    max_table_span: 1_024,
 };
 
 let output = DocxReader::open_with_limits("upload.docx", limits)?;
@@ -286,12 +287,13 @@ See [docs/benchmarks.md](docs/benchmarks.md) for methodology and caveats.
 
 ## Documentation
 
-- [API Reference Guide](docs/referencia-api.md)
-- [Workspace Architecture](docs/architecture.md)
-- [Document IR Specification](docs/document-ir.md)
-- [Compatibility Matrix](docs/compatibility.md)
-- [Security Model](docs/security.md)
-- [Benchmarks](docs/benchmarks.md)
+- [API Reference Guide](docs/api-reference.md) ([PT-BR](docs/referencia-api.md))
+- [Workspace Architecture](docs/architecture.md) ([PT-BR](docs/architecture.pt-BR.md))
+- [Document IR Specification](docs/document-ir.md) ([PT-BR](docs/document-ir.pt-BR.md))
+- [Compatibility Matrix](docs/compatibility.md) ([PT-BR](docs/compatibility.pt-BR.md))
+- [Security Model & Hardening](docs/security.md) ([PT-BR](docs/security.pt-BR.md))
+- [Security & Functional Audit Report](docs/audit-report.md) ([PT-BR](docs/audit-report.pt-BR.md))
+- [Benchmarks](docs/benchmarks.md) ([PT-BR](docs/benchmarks.pt-BR.md))
 - [Changelog](CHANGELOG.md)
 
 ## Security

@@ -37,6 +37,11 @@ pub trait DocumentReader {
     type Error: std::error::Error + Send + Sync + 'static;
 
     /// Reads a [`Document`] from a sequential byte stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Self::Error`] if the underlying stream fails to read, the
+    /// input format is malformed, or a configured security limit is exceeded.
     fn read<R: Read>(reader: R) -> Result<ReadOutput, Self::Error>;
 }
 
@@ -47,5 +52,10 @@ pub trait DocumentWriter {
 
     /// Serializes a [`Document`] into a sequential byte stream, returning any
     /// non-fatal [`Diagnostics`] emitted during export.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Self::Error`] if the document fails structural validation or
+    /// writing to `writer` fails.
     fn write<W: Write>(document: &Document, writer: W) -> Result<Diagnostics, Self::Error>;
 }

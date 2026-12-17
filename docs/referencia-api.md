@@ -1,3 +1,5 @@
+[English](api-reference.md) · **Português**
+
 # Guia de Referência da API (`quildoc`)
 
 Este guia funciona como um **dicionário prático** do `quildoc`: mostra **a sintaxe**, **o que cada função/método faz** e **como implementar no seu código**.

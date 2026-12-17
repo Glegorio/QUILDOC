@@ -82,6 +82,15 @@ impl Document {
 
     /// Validates the structural integrity of the document, returning the first
     /// [`CoreError`] encountered, if any.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::StyleInheritanceCycle`] or [`CoreError::MissingStyle`]
+    /// for broken stylesheet references, [`CoreError::MissingResource`] for
+    /// dangling image IDs, [`CoreError::InvalidPageSetup`] for invalid page
+    /// bounds/margins, [`CoreError::InvalidTableStructure`] for invalid cell
+    /// spans (`0` or `> MAX_TABLE_SPAN`), or [`CoreError::InvalidDimension`]
+    /// for non-finite or out-of-range measurements.
     pub fn validate(&self) -> Result<(), CoreError> {
         let mut errors = self.validate_all();
         if errors.is_empty() {
@@ -403,6 +412,10 @@ fn collect_plain_text(blocks: &[Block], out: &mut Vec<String>) {
     }
 }
 
+/// Maximum allowed `col_span` or `row_span` on a table cell to prevent
+/// excessive memory allocation during layout (SEC-001).
+pub const MAX_TABLE_SPAN: u32 = 1_024;
+
 fn validate_optional_style(
     style_id: Option<&StyleId>,
     stylesheet: &Stylesheet,
@@ -435,6 +448,60 @@ fn validate_optional_positive(
     }
 }
 
+fn validate_optional_non_negative(
+    dim: Option<Pt>,
+    name: &str,
+    location: &str,
+    errors: &mut Vec<CoreError>,
+) {
+    if let Some(val) = dim
+        && !val.is_non_negative()
+    {
+        errors.push(CoreError::InvalidDimension {
+            location: location.to_owned(),
+            reason: format!("{name} must be finite and non-negative (got {val})"),
+        });
+    }
+}
+
+fn validate_optional_finite(
+    dim: Option<Pt>,
+    name: &str,
+    location: &str,
+    errors: &mut Vec<CoreError>,
+) {
+    if let Some(val) = dim
+        && !val.is_finite()
+    {
+        errors.push(CoreError::InvalidDimension {
+            location: location.to_owned(),
+            reason: format!("{name} must be finite (got {val})"),
+        });
+    }
+}
+
+fn validate_borders(borders: &crate::style::Borders, location: &str, errors: &mut Vec<CoreError>) {
+    for (side, border) in [
+        ("top", borders.top),
+        ("right", borders.right),
+        ("bottom", borders.bottom),
+        ("left", borders.left),
+    ] {
+        if let Some(b) = border
+            && !b.width.is_non_negative()
+        {
+            errors.push(CoreError::InvalidDimension {
+                location: format!("{location}.border.{side}"),
+                reason: format!(
+                    "border width must be finite and non-negative (got {})",
+                    b.width
+                ),
+            });
+        }
+    }
+}
+
+#[allow(clippy::too_many_lines)]
 fn validate_blocks(
     blocks: &[Block],
     stylesheet: &Stylesheet,
@@ -447,7 +514,31 @@ fn validate_blocks(
         match block {
             Block::Paragraph(p) => {
                 validate_optional_style(p.style_id.as_ref(), stylesheet, &loc, errors);
+                validate_optional_non_negative(p.style.space_before, "space_before", &loc, errors);
+                validate_optional_non_negative(p.style.space_after, "space_after", &loc, errors);
+                validate_optional_finite(p.style.indent_left, "indent_left", &loc, errors);
+                validate_optional_finite(p.style.indent_right, "indent_right", &loc, errors);
+                validate_optional_finite(
+                    p.style.indent_first_line,
+                    "indent_first_line",
+                    &loc,
+                    errors,
+                );
+                if let Some(lh) = p.style.line_height
+                    && (!lh.is_finite() || lh <= 0.0)
+                {
+                    errors.push(CoreError::InvalidDimension {
+                        location: loc.clone(),
+                        reason: format!("line_height must be finite and positive (got {lh})"),
+                    });
+                }
                 validate_optional_positive(p.style.text.font_size, "font_size", &loc, errors);
+                validate_optional_finite(
+                    p.style.text.letter_spacing,
+                    "letter_spacing",
+                    &loc,
+                    errors,
+                );
                 for (in_idx, inline) in p.inlines.iter().enumerate() {
                     let in_loc = format!("{loc}.inline[{in_idx}]");
                     match inline {
@@ -492,6 +583,13 @@ fn validate_blocks(
             }
             Block::Table(table) => {
                 validate_optional_style(table.style_id.as_ref(), stylesheet, &loc, errors);
+                validate_borders(&table.style.borders, &loc, errors);
+                validate_optional_non_negative(
+                    table.style.cell_padding,
+                    "cell_padding",
+                    &loc,
+                    errors,
+                );
                 for (c_idx, &w) in table.column_widths.iter().enumerate() {
                     if !w.is_positive() {
                         errors.push(CoreError::InvalidDimension {
@@ -503,14 +601,21 @@ fn validate_blocks(
                 for (r_idx, row) in table.rows.iter().enumerate() {
                     for (c_idx, cell) in row.cells.iter().enumerate() {
                         let cell_loc = format!("{loc}.row[{r_idx}].cell[{c_idx}]");
-                        if cell.col_span == 0 || cell.row_span == 0 {
+                        if cell.col_span == 0
+                            || cell.row_span == 0
+                            || cell.col_span > MAX_TABLE_SPAN
+                            || cell.row_span > MAX_TABLE_SPAN
+                        {
                             errors.push(CoreError::InvalidTableStructure {
                                 location: cell_loc.clone(),
                                 reason: format!(
-                                    "col_span ({}) and row_span ({}) must be >= 1",
+                                    "col_span ({}) and row_span ({}) must be in 1..={MAX_TABLE_SPAN}",
                                     cell.col_span, cell.row_span
                                 ),
                             });
+                        }
+                        if let Some(borders) = &cell.borders {
+                            validate_borders(borders, &cell_loc, errors);
                         }
                         validate_optional_positive(cell.width, "cell.width", &cell_loc, errors);
                         validate_blocks(&cell.blocks, stylesheet, resources, &cell_loc, errors);
