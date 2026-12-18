@@ -7,6 +7,7 @@ use std::fmt;
 
 /// Severity level of a non-fatal diagnostic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum DiagnosticLevel {
     /// Informational notice (e.g. a benign normalization).
     Info,
@@ -16,6 +17,7 @@ pub enum DiagnosticLevel {
 
 /// Categorized diagnostic codes covering common document processing limitations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub enum DiagnosticCode {
     /// An OOXML element is outside the supported subset.
@@ -38,6 +40,7 @@ pub enum DiagnosticCode {
 
 /// A single non-fatal diagnostic entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Diagnostic {
     /// Severity level.
     pub level: DiagnosticLevel,
@@ -97,6 +100,7 @@ impl fmt::Display for Diagnostic {
 
 /// Ordered collection of non-fatal [`Diagnostic`] entries.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Diagnostics {
     entries: Vec<Diagnostic>,
 }

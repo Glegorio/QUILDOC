@@ -6,9 +6,9 @@ use std::io::{Cursor, Seek, Write};
 
 use quick_xml::escape::escape;
 use quildoc_ir::{
-    Alignment, Block, Color, Diagnostics, Document, DocumentWriter, HeaderFooter, ImageFormat,
-    Inline, ListKind, Orientation, PageSetup, Paragraph, ParagraphStyle, ResourceId, Section,
-    Stylesheet, Table, TextRun, TextStyle, UnderlineStyle,
+    Alignment, Block, Border, Borders, Color, Diagnostics, Document, DocumentWriter, HeaderFooter,
+    ImageFormat, Inline, ListKind, Orientation, PageSetup, Paragraph, ParagraphStyle, ResourceId,
+    Section, Stylesheet, Table, TextRun, TextStyle, UnderlineStyle, VerticalAlignment,
 };
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -833,6 +833,33 @@ fn render_rpr(style: &TextStyle, style_id: Option<&str>, out: &mut String) {
     out.push_str("</w:rPr>");
 }
 
+fn render_border_edge(tag: &str, border: Option<Border>, out: &mut String) {
+    match border {
+        Some(b) if b.width.get() > 0.0 => {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let sz = ((b.width.get() * 8.0).round() as u32).max(2);
+            let Color { r, g, b: bl, .. } = b.color;
+            let _ = write!(
+                out,
+                r#"<w:{tag} w:val="single" w:sz="{sz}" w:space="0" w:color="{r:02X}{g:02X}{bl:02X}"/>"#
+            );
+        }
+        _ => {
+            let _ = write!(out, r#"<w:{tag} w:val="none"/>"#);
+        }
+    }
+}
+
+fn render_borders_xml(container_tag: &str, borders: &Borders, out: &mut String) {
+    let _ = write!(out, "<w:{container_tag}>");
+    render_border_edge("top", borders.top, out);
+    render_border_edge("left", borders.left, out);
+    render_border_edge("bottom", borders.bottom, out);
+    render_border_edge("right", borders.right, out);
+    let _ = write!(out, "</w:{container_tag}>");
+}
+
+#[allow(clippy::too_many_lines)]
 fn render_table(
     table: &Table,
     doc: &Document,
@@ -842,6 +869,32 @@ fn render_table(
     out: &mut String,
 ) {
     out.push_str("<w:tbl>");
+    let has_tbl_pr = !table.style.borders.is_empty()
+        || table.style.alignment.is_some()
+        || table.style.cell_padding.is_some();
+    if has_tbl_pr {
+        out.push_str("<w:tblPr>");
+        if let Some(align) = table.style.alignment {
+            let val = match align {
+                Alignment::Left | Alignment::Justify => "left",
+                Alignment::Center => "center",
+                Alignment::Right => "right",
+            };
+            let _ = write!(out, r#"<w:jc w:val="{val}"/>"#);
+        }
+        if !table.style.borders.is_empty() {
+            render_borders_xml("tblBorders", &table.style.borders, out);
+        }
+        if let Some(pad) = table.style.cell_padding {
+            let twips = pad.to_twips().max(0);
+            let _ = write!(
+                out,
+                r#"<w:tblCellMar><w:top w:w="{twips}" w:type="dxa"/><w:left w:w="{twips}" w:type="dxa"/><w:bottom w:w="{twips}" w:type="dxa"/><w:right w:w="{twips}" w:type="dxa"/></w:tblCellMar>"#
+            );
+        }
+        out.push_str("</w:tblPr>");
+    }
+
     if !table.column_widths.is_empty() {
         out.push_str("<w:tblGrid>");
         for &w in &table.column_widths {
@@ -852,8 +905,14 @@ fn render_table(
 
     // Track active vertical merges: col_index -> (remaining_rows, col_span)
     let mut active_vmerges: BTreeMap<usize, (u32, u32)> = BTreeMap::new();
+    let mut body_row_idx = 0usize;
 
     for row in &table.rows {
+        let is_striped_row = !row.is_header && body_row_idx % 2 == 1;
+        if !row.is_header {
+            body_row_idx += 1;
+        }
+
         out.push_str("<w:tr>");
         if row.is_header {
             out.push_str("<w:trPr><w:tblHeader/></w:trPr>");
@@ -885,8 +944,21 @@ fn render_table(
             };
 
             let span = cell.col_span.max(1);
+            let effective_bg = cell.background.or(if row.is_header {
+                table.style.header_background
+            } else if is_striped_row {
+                table.style.stripe_color
+            } else {
+                None
+            });
+
             out.push_str("<w:tc>");
-            let has_tc_pr = span > 1 || cell.row_span > 1 || cell.width.is_some();
+            let has_tc_pr = span > 1
+                || cell.row_span > 1
+                || cell.width.is_some()
+                || cell.borders.is_some()
+                || effective_bg.is_some()
+                || cell.vertical_alignment.is_some();
             if has_tc_pr {
                 out.push_str("<w:tcPr>");
                 if let Some(w) = cell.width {
@@ -902,6 +974,23 @@ fn render_table(
                 if cell.row_span > 1 {
                     out.push_str(r#"<w:vMerge w:val="restart"/>"#);
                     active_vmerges.insert(col_cursor, (cell.row_span - 1, span));
+                }
+                if let Some(borders) = &cell.borders {
+                    render_borders_xml("tcBorders", borders, out);
+                }
+                if let Some(Color { r, g, b, .. }) = effective_bg {
+                    let _ = write!(
+                        out,
+                        r#"<w:shd w:val="clear" w:color="auto" w:fill="{r:02X}{g:02X}{b:02X}"/>"#
+                    );
+                }
+                if let Some(va) = cell.vertical_alignment {
+                    let val = match va {
+                        VerticalAlignment::Top => "top",
+                        VerticalAlignment::Middle => "center",
+                        VerticalAlignment::Bottom => "bottom",
+                    };
+                    let _ = write!(out, r#"<w:vAlign w:val="{val}"/>"#);
                 }
                 out.push_str("</w:tcPr>");
             }

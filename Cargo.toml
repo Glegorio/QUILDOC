@@ -9,7 +9,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -18,16 +18,18 @@ keywords = ["docx", "xlsx", "pdf", "ooxml", "document"]
 categories = ["encoding", "parsing", "text-processing"]
 
 [workspace.dependencies]
-quildoc-ir = { path = "crates/quildoc-ir", version = "0.1.2" }
-quildoc-ooxml = { path = "crates/quildoc-ooxml", version = "0.1.2" }
-quildoc-layout = { path = "crates/quildoc-layout", version = "0.1.2" }
-quildoc-pdf = { path = "crates/quildoc-pdf", version = "0.1.2" }
+quildoc-ir = { path = "crates/quildoc-ir", version = "0.2.0" }
+quildoc-ooxml = { path = "crates/quildoc-ooxml", version = "0.2.0" }
+quildoc-layout = { path = "crates/quildoc-layout", version = "0.2.0" }
+quildoc-pdf = { path = "crates/quildoc-pdf", version = "0.2.0" }
 quick-xml = "0.37"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 ttf-parser = "0.25"
 pdf-writer = "0.12"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 png = "0.17"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

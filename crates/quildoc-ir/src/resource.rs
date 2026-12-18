@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 /// Stable identifier for a binary resource stored in [`Resources`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ResourceId(pub u64);
 
 impl fmt::Display for ResourceId {
@@ -20,6 +21,7 @@ impl fmt::Display for ResourceId {
 
 /// Supported raster image formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ImageFormat {
     /// Portable Network Graphics (`.png`).
     Png,
@@ -47,6 +49,7 @@ impl ImageFormat {
 
 /// A raster image resource owned by a [`crate::Document`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ImageResource {
     /// Unique identifier within the document's [`Resources`].
     pub id: ResourceId,
@@ -64,6 +67,7 @@ pub struct ImageResource {
 
 /// Registry of binary resources owned by a [`crate::Document`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Resources {
     next_id: u64,
     images: BTreeMap<ResourceId, ImageResource>,

@@ -1,9 +1,9 @@
 //! Greedy block layout, line wrapping, multi-page table splitting, and pagination engine.
 
 use quildoc_ir::{
-    Alignment, Block, Border, Color, Diagnostics, Document, HeaderFooter, ImageBlock, Inline, List,
-    ListKind, PageSetup, Paragraph, Pt, ResolvedParagraphStyle, ResolvedTextStyle, Section, Table,
-    TableRow, UnderlineStyle,
+    Alignment, Block, Border, Borders, Color, Diagnostics, Document, HeaderFooter, ImageBlock,
+    Inline, List, ListKind, PageSetup, Paragraph, Pt, ResolvedParagraphStyle, ResolvedTextStyle,
+    Section, Table, TableRow, UnderlineStyle, VerticalAlignment,
 };
 
 use crate::error::LayoutError;
@@ -399,19 +399,30 @@ impl<'a> LayoutEngine<'a> {
 
         let col_widths = resolve_column_widths(table, num_cols, avail_w);
         let padding = table.style.cell_padding.unwrap_or(Pt::new(4.0));
-        let border = table
-            .style
-            .borders
-            .top
-            .or(table.style.borders.bottom)
-            .or(table.style.borders.left)
-            .or(table.style.borders.right)
-            .unwrap_or_else(|| Border::new(Pt::new(0.5), Color::rgb(180, 180, 180)));
+        let default_borders = if table.style.borders.is_empty() {
+            Borders::all(Border::new(Pt::new(0.5), Color::rgb(180, 180, 180)))
+        } else {
+            table.style.borders
+        };
 
         // Pre-layout every row so we know exact row heights and can repeat headers across pages.
         let mut laid_rows: Vec<(bool, LaidTableRow)> = Vec::with_capacity(table.rows.len());
+        let mut body_row_idx = 0usize;
         for row in &table.rows {
-            let laid = self.measure_table_row(doc, row, &col_widths, padding, diagnostics)?;
+            let is_striped_row = !row.is_header && body_row_idx % 2 == 1;
+            if !row.is_header {
+                body_row_idx += 1;
+            }
+            let laid = self.measure_table_row(
+                doc,
+                table,
+                row,
+                is_striped_row,
+                &col_widths,
+                padding,
+                default_borders,
+                diagnostics,
+            )?;
             laid_rows.push((row.is_header, laid));
         }
 
@@ -433,14 +444,7 @@ impl<'a> LayoutEngine<'a> {
                 if row_idx >= header_rows.len() {
                     for hdr in &header_rows {
                         if let Some(page) = pages.last_mut() {
-                            emit_table_row(
-                                hdr,
-                                origin_x,
-                                *cursor_y,
-                                padding,
-                                border,
-                                &mut page.items,
-                            );
+                            emit_table_row(hdr, origin_x, *cursor_y, padding, &mut page.items);
                         }
                         *cursor_y += hdr.height;
                     }
@@ -448,14 +452,7 @@ impl<'a> LayoutEngine<'a> {
             }
 
             if let Some(page) = pages.last_mut() {
-                emit_table_row(
-                    laid_row,
-                    origin_x,
-                    *cursor_y,
-                    padding,
-                    border,
-                    &mut page.items,
-                );
+                emit_table_row(laid_row, origin_x, *cursor_y, padding, &mut page.items);
             }
             *cursor_y += laid_row.height;
         }
@@ -464,12 +461,16 @@ impl<'a> LayoutEngine<'a> {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn measure_table_row(
         &self,
         doc: &Document,
+        table: &Table,
         row: &TableRow,
+        is_striped_row: bool,
         col_widths: &[Pt],
         padding: Pt,
+        default_borders: Borders,
         diagnostics: &mut Diagnostics,
     ) -> Result<LaidTableRow, LayoutError> {
         let mut cells = Vec::with_capacity(row.cells.len());
@@ -488,7 +489,7 @@ impl<'a> LayoutEngine<'a> {
             let inner_w = Pt::new((cell_w.get() - padding.get() * 2.0).max(8.0));
 
             let mut cell_lines: Vec<(WrappedLine, Alignment)> = Vec::new();
-            let mut cell_h = padding.get() * 2.0;
+            let mut content_h = 0.0_f32;
 
             for block in &cell.blocks {
                 if let Block::Paragraph(p) = block {
@@ -497,21 +498,38 @@ impl<'a> LayoutEngine<'a> {
                         .resolve_paragraph_style(p.style_id.as_ref(), &p.style)?;
                     let wrapped = self.wrap_paragraph(doc, p, &p_style, inner_w, diagnostics)?;
                     for line in wrapped {
-                        cell_h += line.height.get();
+                        content_h += line.height.get();
                         cell_lines.push((line, p_style.alignment));
                     }
                 }
             }
 
+            let cell_h = content_h + padding.get() * 2.0;
             if cell_h > max_height.get() {
                 max_height = Pt::new(cell_h);
             }
+
+            let background = cell.background.or(if row.is_header {
+                table
+                    .style
+                    .header_background
+                    .or(Some(Color::rgb(240, 242, 245)))
+            } else if is_striped_row {
+                table.style.stripe_color
+            } else {
+                None
+            });
+            let borders = cell.borders.unwrap_or(default_borders);
+            let vertical_alignment = cell.vertical_alignment.unwrap_or(VerticalAlignment::Top);
 
             cells.push(LaidTableCell {
                 x_offset,
                 width: cell_w,
                 lines: cell_lines,
-                is_header: row.is_header,
+                content_height: Pt::new(content_h),
+                background,
+                borders,
+                vertical_alignment,
             });
 
             x_offset += cell_w;
@@ -766,7 +784,10 @@ struct LaidTableCell {
     x_offset: Pt,
     width: Pt,
     lines: Vec<(WrappedLine, Alignment)>,
-    is_header: bool,
+    content_height: Pt,
+    background: Option<Color>,
+    borders: Borders,
+    vertical_alignment: VerticalAlignment,
 }
 
 struct LaidTableRow {
@@ -852,31 +873,81 @@ fn emit_line(
     }
 }
 
-fn emit_table_row(
-    row: &LaidTableRow,
-    origin_x: Pt,
-    y: Pt,
-    padding: Pt,
-    border: Border,
-    out: &mut Vec<LayoutItem>,
-) {
+fn emit_table_row(row: &LaidTableRow, origin_x: Pt, y: Pt, padding: Pt, out: &mut Vec<LayoutItem>) {
     for cell in &row.cells {
         let cell_x = origin_x + cell.x_offset;
-        let fill = if cell.is_header {
-            Some(Color::rgb(240, 242, 245))
-        } else {
-            None
-        };
-        out.push(LayoutItem::Rect(PositionedRect {
-            x: cell_x,
-            y,
-            width: cell.width,
-            height: row.height,
-            fill,
-            stroke: Some(border),
-        }));
+        if let Some(fill) = cell.background {
+            out.push(LayoutItem::Rect(PositionedRect {
+                x: cell_x,
+                y,
+                width: cell.width,
+                height: row.height,
+                fill: Some(fill),
+                stroke: None,
+            }));
+        }
 
-        let mut text_y = y + padding;
+        // Emit per-side borders as line segments so top/right/bottom/left can differ.
+        if let Some(b) = cell.borders.top
+            && b.width.is_positive()
+        {
+            out.push(LayoutItem::Line(PositionedLine {
+                x1: cell_x,
+                y1: y,
+                x2: cell_x + cell.width,
+                y2: y,
+                width: b.width,
+                color: b.color,
+            }));
+        }
+        if let Some(b) = cell.borders.right
+            && b.width.is_positive()
+        {
+            let rx = cell_x + cell.width;
+            out.push(LayoutItem::Line(PositionedLine {
+                x1: rx,
+                y1: y,
+                x2: rx,
+                y2: y + row.height,
+                width: b.width,
+                color: b.color,
+            }));
+        }
+        if let Some(b) = cell.borders.bottom
+            && b.width.is_positive()
+        {
+            let by = y + row.height;
+            out.push(LayoutItem::Line(PositionedLine {
+                x1: cell_x,
+                y1: by,
+                x2: cell_x + cell.width,
+                y2: by,
+                width: b.width,
+                color: b.color,
+            }));
+        }
+        if let Some(b) = cell.borders.left
+            && b.width.is_positive()
+        {
+            out.push(LayoutItem::Line(PositionedLine {
+                x1: cell_x,
+                y1: y,
+                x2: cell_x,
+                y2: y + row.height,
+                width: b.width,
+                color: b.color,
+            }));
+        }
+
+        let inner_h = (row.height.get() - padding.get() * 2.0).max(0.0);
+        let extra_v = (inner_h - cell.content_height.get()).max(0.0);
+        let v_offset = match cell.vertical_alignment {
+            VerticalAlignment::Top => 0.0,
+            VerticalAlignment::Middle => extra_v / 2.0,
+            VerticalAlignment::Bottom => extra_v,
+        };
+
+        let mut text_y = y + padding + Pt::new(v_offset);
         let text_x = cell_x + padding;
         let text_w = Pt::new((cell.width.get() - padding.get() * 2.0).max(8.0));
         for (line, align) in &cell.lines {

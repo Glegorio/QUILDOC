@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-0EA5E9?style=flat-square)](#license)
 [![Unsafe](https://img.shields.io/badge/unsafe-forbid-10B981?style=flat-square)](#security)
 [![DOCX](https://img.shields.io/badge/DOCX-read%20%2F%20write-8B5CF6?style=flat-square)](#supported-capabilities)
-[![XLSX](https://img.shields.io/badge/XLSX-streaming-059669?style=flat-square)](#xlsx-reading-and-incremental-streaming)
+[![XLSX](https://img.shields.io/badge/XLSX-read%20%2F%20write%20%2F%20streaming-059669?style=flat-square)](#xlsx-reading-and-incremental-streaming)
 [![PDF](https://img.shields.io/badge/PDF-1.7-E11D48?style=flat-square)](#pdf-17-emission-and-truetype-fonts)
 
 <br />
@@ -39,9 +39,9 @@ All formats converge on a format-independent semantic model (**Document IR**) in
 
 | Domain | Implemented Scope |
 |---|---|
-| **Document IR (`quildoc-ir`)** | Value-owned `Send + Sync` tree (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); typographic point (`Pt`) unit conversions (inches, mm, twips, half-points, EMUs); deterministic 4-level style inheritance with cycle detection; `Arc<[u8]>` binary resource registry; fluent builder API; structural validation (`validate` / `validate_all`); `summary()` debug view. |
-| **DOCX (`quildoc-ooxml`, feature `docx`)** | Secure OPC/ZIP reader (`DocxReader`) and writer (`DocxWriter`) supporting metadata (`core.xml`), named styles and inheritance (`styles.xml`), ordered/unordered lists (`numbering.xml`), paragraphs, runs, inline formatting, soft line breaks, page breaks, external hyperlinks, tables (`tblHeader`, `gridSpan`, `vMerge` ↔ `row_span`), embedded PNG/JPEG images, headers/footers, and `sectPr` page setup. |
-| **XLSX (`quildoc-ooxml`, feature `xlsx`)** | Workbook reader (`XlsxWorkbook`) and streaming row iterator (`XlsxStreamReader`) supporting sheet listing and visibility states (`Visible`, `Hidden`, `VeryHidden`), shared and inline strings, numbers, booleans, error cells, merged ranges, `1900`/`1904` date systems, cached formula values, and explicit `CellValue::FormulaUncached` reporting. |
+| **Document IR (`quildoc-ir`)** | Value-owned `Send + Sync` tree (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); typographic point (`Pt`) unit conversions; deterministic 4-level style inheritance with cycle detection; `Arc<[u8]>` binary resource registry; fluent builder API; `TemplateEngine` (loops, conditionals, dynamic table rows, `replace_all`); Markdown (GFM) and self-contained HTML5 export; optional `serde` JSON support; structural validation (`validate` / `validate_all`); `summary()` debug view. |
+| **DOCX (`quildoc-ooxml`, feature `docx`)** | Secure OPC/ZIP reader (`DocxReader`) and writer (`DocxWriter`) supporting metadata (`core.xml`), named styles and inheritance (`styles.xml`), ordered/unordered lists (`numbering.xml`), paragraphs, runs, inline formatting, soft line breaks, page breaks, external hyperlinks, rich tables (`tblHeader`, `gridSpan`, `vMerge` ↔ `row_span`, cell shading `w:shd`, per-side borders, `w:vAlign`, zebra striping), embedded PNG/JPEG images, headers/footers, and `sectPr` page setup. |
+| **XLSX (`quildoc-ooxml`, feature `xlsx`)** | Workbook reader (`XlsxWorkbook`), streaming row iterator (`XlsxStreamReader`), and workbook writer (`Workbook`, `SheetBuilder`, `XlsxWriter`, `write_xlsx`, `to_xlsx_bytes`) supporting multi-sheet workbooks, styled headers, auto-fitted/custom column widths, frozen headers, shared and inline strings, numbers, booleans, error cells, merged ranges, `1900`/`1904` date systems, formulas (with/without cached values), and explicit `CellValue::FormulaUncached` reporting. |
 | **Layout Engine (`quildoc-layout`, feature `pdf`)** | Format-independent `LayoutTree` with top-down `Pt` coordinates, `FontRegistry` (`ttf-parser` + deterministic Standard 14 fallback), word-wrapping line breaking, alignments, indents, nested lists, running headers/footers with `{{PAGE}}` / `{{PAGES}}` counters, automatic pagination, and multi-page table splitting with header row repetition. |
 | **PDF 1.7 Backend (`quildoc-pdf`, feature `pdf`)** | `PdfRenderer` emitting PDF 1.7 streams (`pdf-writer`), Standard 14 Type1 fonts (`WinAnsiEncoding`), embedded TrueType Unicode fonts (`Type0` / `CIDFontType2` + `ToUnicode` CMap), PNG decoding with alpha `/SMask` separation (`png`), direct JPEG passthrough (`DCTDecode`), vector primitives, clickable URI `/Link` annotations, and document metadata. |
 | **Security & Diagnostics** | Configurable `SecurityLimits` guarding against ZIP bombs (streaming byte limits and compression ratio checks), path traversal, XXE/Billion Laughs, excessive archive entries, abusive XML nesting depth, giant table spans (`max_table_span = 1,024`), oversized image allocations (`25M` pixels / `64 MiB` max), and unsafe PDF link URIs (`javascript:`, `data:`). Fatal errors (`Result<_, E>`) are strictly separated from non-fatal `Diagnostics`. |
@@ -60,7 +60,7 @@ cargo add quildoc
 
 ```toml
 [dependencies]
-quildoc = "0.1"
+quildoc = "0.2"
 ```
 
 **Directly from GitHub:**
@@ -76,14 +76,15 @@ Default features: `["docx", "xlsx", "pdf"]`. Disable defaults to compile only th
 
 | Feature | External Dependencies Added | Capabilities Enabled |
 |---|---|---|
-| *(none / `default-features = false`)* | **0** (`std` only) | `quildoc-ir`: Document IR, styles, units, `replace_text`, `validate`, `summary` |
+| *(none / `default-features = false`)* | **0** (`std` only) | `quildoc-ir`: Document IR, styles, units, `replace_text`, `replace_all`, `TemplateEngine`, `to_markdown`, `to_html`, `validate`, `summary` |
 | `docx` | `zip`, `quick-xml` | `DocxReader`, `DocxWriter`, `read_docx*`, `write_docx`, `to_docx_bytes` |
-| `xlsx` | `zip`, `quick-xml` | `XlsxWorkbook`, `XlsxStreamReader`, `open_xlsx*` |
+| `xlsx` | `zip`, `quick-xml` | `XlsxWorkbook`, `XlsxStreamReader`, `Workbook`, `XlsxWriter`, `open_xlsx*`, `write_xlsx`, `to_xlsx_bytes` |
 | `pdf` | `ttf-parser`, `pdf-writer`, `png`, `flate2` | `FontRegistry`, `LayoutEngine`, `PdfRenderer`, `to_pdf*`, `write_pdf*` |
+| `serde` | `serde` | `Serialize` / `Deserialize` for `Document` IR, styles, resources, and diagnostics |
 
 ```toml
 [dependencies]
-quildoc = { version = "0.1", default-features = false, features = ["docx", "pdf"] }
+quildoc = { version = "0.2", default-features = false, features = ["docx", "pdf"] }
 ```
 
 **MSRV:** Rust `1.85+` (Edition `2024`).

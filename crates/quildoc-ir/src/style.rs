@@ -14,6 +14,7 @@ use crate::units::Pt;
 
 /// Stable identifier for a named style stored in a [`Stylesheet`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct StyleId(pub String);
 
 impl StyleId {
@@ -54,6 +55,7 @@ impl fmt::Display for StyleId {
 
 /// RGBA color value (`0..=255` per channel).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Color {
     /// Red channel.
     pub r: u8,
@@ -106,6 +108,7 @@ impl Color {
 
 /// Horizontal text or block alignment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Alignment {
     /// Left-aligned (default).
     #[default]
@@ -118,8 +121,22 @@ pub enum Alignment {
     Justify,
 }
 
+/// Vertical content alignment inside a table cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum VerticalAlignment {
+    /// Aligned to the top of the cell (default).
+    #[default]
+    Top,
+    /// Vertically centered inside the cell.
+    Middle,
+    /// Aligned to the bottom of the cell.
+    Bottom,
+}
+
 /// Text underline style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum UnderlineStyle {
     /// No underline.
     #[default]
@@ -132,6 +149,7 @@ pub enum UnderlineStyle {
 
 /// A single border edge specification.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Border {
     /// Stroke width in points.
     pub width: Pt,
@@ -148,6 +166,7 @@ impl Border {
 
 /// Four-sided border specification for tables or cells.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Borders {
     /// Top border.
     pub top: Option<Border>,
@@ -160,6 +179,16 @@ pub struct Borders {
 }
 
 impl Borders {
+    /// Creates an empty border specification with no visible sides.
+    pub const fn none() -> Self {
+        Self {
+            top: None,
+            right: None,
+            bottom: None,
+            left: None,
+        }
+    }
+
     /// Creates uniform borders on all four sides.
     pub const fn all(border: Border) -> Self {
         Self {
@@ -169,6 +198,35 @@ impl Borders {
             left: Some(border),
         }
     }
+
+    /// Sets the top border edge.
+    pub const fn with_top(mut self, border: Border) -> Self {
+        self.top = Some(border);
+        self
+    }
+
+    /// Sets the right border edge.
+    pub const fn with_right(mut self, border: Border) -> Self {
+        self.right = Some(border);
+        self
+    }
+
+    /// Sets the bottom border edge.
+    pub const fn with_bottom(mut self, border: Border) -> Self {
+        self.bottom = Some(border);
+        self
+    }
+
+    /// Sets the left border edge.
+    pub const fn with_left(mut self, border: Border) -> Self {
+        self.left = Some(border);
+        self
+    }
+
+    /// Returns `true` if no border side is configured.
+    pub const fn is_empty(&self) -> bool {
+        self.top.is_none() && self.right.is_none() && self.bottom.is_none() && self.left.is_none()
+    }
 }
 
 /// Optional inline text formatting properties.
@@ -176,6 +234,7 @@ impl Borders {
 /// `None` means "inherit from parent style or library default", while `Some(v)`
 /// explicitly sets the property.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextStyle {
     /// Font family name (e.g. `"Inter"`, `"Liberation Sans"`).
     pub font_family: Option<String>,
@@ -272,6 +331,7 @@ impl TextStyle {
 
 /// Optional paragraph-level formatting properties.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ParagraphStyle {
     /// Horizontal alignment.
     pub alignment: Option<Alignment>,
@@ -333,6 +393,7 @@ impl ParagraphStyle {
 
 /// Table-level formatting properties.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TableStyle {
     /// Default borders for the table.
     pub borders: Borders,
@@ -340,10 +401,15 @@ pub struct TableStyle {
     pub alignment: Option<Alignment>,
     /// Default cell padding in points.
     pub cell_padding: Option<Pt>,
+    /// Optional default background fill color for header rows.
+    pub header_background: Option<Color>,
+    /// Optional alternating (zebra-stripe) background fill color for odd body rows.
+    pub stripe_color: Option<Color>,
 }
 
 /// A named style definition stored in a [`Stylesheet`].
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Style {
     /// Unique identifier of this style.
     pub id: StyleId,
@@ -390,6 +456,7 @@ impl Style {
 
 /// Effective, fully resolved text style produced by [`Stylesheet::resolve_text_style`].
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ResolvedTextStyle {
     /// Resolved font family name.
     pub font_family: String,
@@ -450,6 +517,7 @@ impl ResolvedTextStyle {
 
 /// Effective, fully resolved paragraph style produced by [`Stylesheet::resolve_paragraph_style`].
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ResolvedParagraphStyle {
     /// Resolved horizontal alignment.
     pub alignment: Alignment,
@@ -526,6 +594,7 @@ impl ResolvedParagraphStyle {
 
 /// Collection of named styles with deterministic inheritance resolution.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Stylesheet {
     styles: BTreeMap<StyleId, Style>,
 }

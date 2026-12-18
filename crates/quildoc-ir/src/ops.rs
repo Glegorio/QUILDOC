@@ -37,6 +37,20 @@ impl Document {
         count
     }
 
+    /// Replaces multiple `(pattern, replacement)` pairs in order across the entire
+    /// document, returning the total number of replacements performed.
+    pub fn replace_all<K, V>(&mut self, replacements: &[(K, V)]) -> usize
+    where
+        K: AsRef<str>,
+        V: AsRef<str>,
+    {
+        let mut total = 0;
+        for (pattern, replacement) in replacements {
+            total += self.replace_text(pattern.as_ref(), replacement.as_ref());
+        }
+        total
+    }
+
     /// Returns all top-level paragraphs across all sections in document order.
     pub fn paragraphs(&self) -> impl Iterator<Item = &Paragraph> {
         self.sections.iter().flat_map(|section| {

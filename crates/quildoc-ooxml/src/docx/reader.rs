@@ -6,9 +6,10 @@ use std::io::{Cursor, Read, Seek};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use quildoc_ir::{
-    Block, Diagnostic, DiagnosticCode, Diagnostics, Document, DocumentReader, HeaderFooter,
-    ImageFormat, Inline, InlineImage, LineBreak, Link, List, ListItem, Margins, Orientation,
-    PageSetup, Paragraph, Pt, ReadOutput, ResourceId, Section, Table, TableCell, TableRow, TextRun,
+    Block, Border, Borders, Color, Diagnostic, DiagnosticCode, Diagnostics, Document,
+    DocumentReader, HeaderFooter, ImageFormat, Inline, InlineImage, LineBreak, Link, List,
+    ListItem, Margins, Orientation, PageSetup, Paragraph, Pt, ReadOutput, ResourceId, Section,
+    Table, TableCell, TableRow, TextRun, VerticalAlignment,
 };
 
 use crate::docx::styles::{
@@ -370,6 +371,7 @@ struct RawTableRow {
 
 struct TableBuilder {
     column_widths: Vec<Pt>,
+    borders: Borders,
     rows: Vec<RawTableRow>,
 }
 
@@ -377,6 +379,7 @@ impl TableBuilder {
     fn new() -> Self {
         Self {
             column_widths: Vec::new(),
+            borders: Borders::none(),
             rows: Vec::new(),
         }
     }
@@ -423,6 +426,7 @@ impl TableBuilder {
 
         let mut table = Table::new();
         table.column_widths = self.column_widths;
+        table.style.borders = self.borders;
         for (row_cells, is_header_flag) in grid_cells.into_iter().zip(std::iter::repeat(false)) {
             let _ = is_header_flag;
             let cells: Vec<TableCell> = row_cells.into_iter().flatten().collect();
@@ -485,7 +489,10 @@ struct StoryParser {
     table_stack: Vec<TableBuilder>,
     row_is_header: Vec<bool>,
     cell_stack: Vec<RawTableCell>,
+    in_tbl_pr: bool,
+    in_tbl_borders: bool,
     in_tc_pr: bool,
+    in_tc_borders: bool,
     in_tr_pr: bool,
 
     // Active paragraph / run / hyperlink / drawing state.
@@ -512,7 +519,10 @@ impl StoryParser {
             table_stack: Vec::new(),
             row_is_header: Vec::new(),
             cell_stack: Vec::new(),
+            in_tbl_pr: false,
+            in_tbl_borders: false,
             in_tc_pr: false,
+            in_tc_borders: false,
             in_tr_pr: false,
             para: None,
             in_ppr: false,
@@ -744,6 +754,15 @@ fn handle_start<R: Read + Seek>(
     match name {
         b"sectPr" if !is_empty => state.in_sect_pr = true,
         b"tbl" if !is_empty => state.table_stack.push(TableBuilder::new()),
+        b"tblPr" if !is_empty => state.in_tbl_pr = true,
+        b"tblBorders" if state.in_tbl_pr && !is_empty => state.in_tbl_borders = true,
+        b"top" | b"right" | b"bottom" | b"left" if state.in_tbl_borders => {
+            if let Some(tbl) = state.table_stack.last_mut()
+                && let Some(border) = parse_ooxml_border(e, part)?
+            {
+                apply_border_side(&mut tbl.borders, name, border);
+            }
+        }
         b"gridCol" => {
             if let Some(tbl) = state.table_stack.last_mut()
                 && let Some(w) = attr_value(e, b"w", part)?
@@ -775,6 +794,43 @@ fn handle_start<R: Read + Seek>(
             });
         }
         b"tcPr" if !is_empty => state.in_tc_pr = true,
+        b"tcBorders" if state.in_tc_pr && !is_empty => {
+            state.in_tc_borders = true;
+            if let Some(cell) = state.cell_stack.last_mut()
+                && cell.cell.borders.is_none()
+            {
+                cell.cell.borders = Some(Borders::none());
+            }
+        }
+        b"top" | b"right" | b"bottom" | b"left" if state.in_tc_borders => {
+            if let Some(cell) = state.cell_stack.last_mut()
+                && let Some(border) = parse_ooxml_border(e, part)?
+            {
+                let borders = cell.cell.borders.get_or_insert_with(Borders::none);
+                apply_border_side(borders, name, border);
+            }
+        }
+        b"shd" if state.in_tc_pr => {
+            if let Some(cell) = state.cell_stack.last_mut()
+                && let Some(fill) = attr_value(e, b"fill", part)?
+                && !fill.eq_ignore_ascii_case("auto")
+                && let Some(color) = Color::from_hex(&fill)
+            {
+                cell.cell.background = Some(color);
+            }
+        }
+        b"vAlign" if state.in_tc_pr => {
+            if let Some(cell) = state.cell_stack.last_mut()
+                && let Some(val) = attr_value(e, b"val", part)?
+            {
+                cell.cell.vertical_alignment = match val.as_str() {
+                    "top" => Some(VerticalAlignment::Top),
+                    "center" => Some(VerticalAlignment::Middle),
+                    "bottom" => Some(VerticalAlignment::Bottom),
+                    _ => None,
+                };
+            }
+        }
         b"gridSpan" if state.in_tc_pr => {
             if let Some(cell) = state.cell_stack.last_mut()
                 && let Some(val) = attr_value(e, b"val", part)?
@@ -1023,7 +1079,16 @@ fn handle_end<R: Read + Seek>(
             state.in_ppr = false;
             state.in_num_pr = false;
         }
-        b"tcPr" => state.in_tc_pr = false,
+        b"tblBorders" => state.in_tbl_borders = false,
+        b"tblPr" => {
+            state.in_tbl_pr = false;
+            state.in_tbl_borders = false;
+        }
+        b"tcBorders" => state.in_tc_borders = false,
+        b"tcPr" => {
+            state.in_tc_pr = false;
+            state.in_tc_borders = false;
+        }
         b"tc" => {
             if let Some(cell) = state.cell_stack.pop()
                 && let Some(tbl) = state.table_stack.last_mut()
@@ -1057,4 +1122,35 @@ fn handle_end<R: Read + Seek>(
     }
 
     Ok(())
+}
+
+fn parse_ooxml_border(e: &BytesStart<'_>, part: &str) -> Result<Option<Border>, OoxmlError> {
+    if let Some(val) = attr_value(e, b"val", part)?
+        && (val.eq_ignore_ascii_case("none") || val.eq_ignore_ascii_case("nil"))
+    {
+        return Ok(None);
+    }
+    let width = if let Some(sz) = attr_value(e, b"sz", part)?
+        && let Ok(eighths) = sz.parse::<u32>()
+    {
+        #[allow(clippy::cast_precision_loss)]
+        Pt::new(eighths as f32 / 8.0)
+    } else {
+        Pt::new(0.5)
+    };
+    let color = attr_value(e, b"color", part)?
+        .filter(|c| !c.eq_ignore_ascii_case("auto"))
+        .and_then(|c| Color::from_hex(&c))
+        .unwrap_or(Color::BLACK);
+    Ok(Some(Border::new(width, color)))
+}
+
+const fn apply_border_side(borders: &mut Borders, side: &[u8], border: Border) {
+    match side {
+        b"top" => borders.top = Some(border),
+        b"right" => borders.right = Some(border),
+        b"bottom" => borders.bottom = Some(border),
+        b"left" => borders.left = Some(border),
+        _ => {}
+    }
 }

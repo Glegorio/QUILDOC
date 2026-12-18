@@ -5,12 +5,14 @@
 
 use crate::resource::{ResourceId, Resources};
 use crate::style::{
-    Alignment, Borders, ParagraphStyle, StyleId, Stylesheet, TableStyle, TextStyle,
+    Alignment, Borders, Color, ParagraphStyle, StyleId, Stylesheet, TableStyle, TextStyle,
+    VerticalAlignment,
 };
 use crate::units::Pt;
 
 /// Top-level semantic document representation.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Document {
     /// Document metadata (title, author, language, etc.).
     pub metadata: Metadata,
@@ -41,6 +43,7 @@ impl Document {
 
 /// Descriptive document metadata.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Metadata {
     /// Document title.
     pub title: Option<String>,
@@ -69,6 +72,7 @@ impl Metadata {
 
 /// Page orientation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Orientation {
     /// Vertical orientation (height >= width).
     #[default]
@@ -79,6 +83,7 @@ pub enum Orientation {
 
 /// Page margins in typographic points.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Margins {
     /// Top margin.
     pub top: Pt,
@@ -115,6 +120,7 @@ impl Default for Margins {
 
 /// Page geometry and margin configuration for a [`Section`].
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PageSetup {
     /// Page width in typographic points.
     pub width: Pt,
@@ -182,6 +188,7 @@ impl Default for PageSetup {
 
 /// Content container for a section header or footer.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct HeaderFooter {
     /// Blocks rendered inside the header or footer area.
     pub blocks: Vec<Block>,
@@ -201,6 +208,7 @@ impl HeaderFooter {
 
 /// A document section with its own page setup, optional header/footer, and block flow.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Section {
     /// Page dimensions and margins.
     pub page_setup: PageSetup,
@@ -255,6 +263,7 @@ impl Section {
 
 /// Block-level content element.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Block {
     /// A text paragraph containing inline elements.
     Paragraph(Paragraph),
@@ -270,6 +279,7 @@ pub enum Block {
 
 /// A paragraph block composed of [`Inline`] elements.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Paragraph {
     /// Optional reference to a named style in [`Stylesheet`].
     pub style_id: Option<StyleId>,
@@ -326,6 +336,7 @@ impl Paragraph {
 
 /// Inline element inside a [`Paragraph`].
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Inline {
     /// A styled run of text.
     TextRun(TextRun),
@@ -339,6 +350,7 @@ pub enum Inline {
 
 /// A contiguous run of text with optional styling.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextRun {
     /// Text content of this run.
     pub text: String,
@@ -373,6 +385,7 @@ impl TextRun {
 
 /// An external hyperlink inline element.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Link {
     /// Destination URL.
     pub target: String,
@@ -395,6 +408,7 @@ impl Link {
 
 /// An inline image referencing a resource in [`Resources`].
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct InlineImage {
     /// Identifier of the image in [`Document::resources`].
     pub resource_id: ResourceId,
@@ -408,6 +422,7 @@ pub struct InlineImage {
 
 /// A standalone block-level image referencing a resource in [`Resources`].
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ImageBlock {
     /// Identifier of the image in [`Document::resources`].
     pub resource_id: ResourceId,
@@ -423,10 +438,12 @@ pub struct ImageBlock {
 
 /// An explicit line break within a paragraph.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct LineBreak;
 
 /// A table block with rows and cells.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Table {
     /// Optional named style identifier.
     pub style_id: Option<StyleId>,
@@ -452,6 +469,8 @@ impl Table {
                 },
                 alignment: None,
                 cell_padding: None,
+                header_background: None,
+                stripe_color: None,
             },
             column_widths: Vec::new(),
             rows: Vec::new(),
@@ -466,6 +485,7 @@ impl Table {
 
 /// A single row within a [`Table`].
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TableRow {
     /// Whether this row is a repeatable header row.
     pub is_header: bool,
@@ -498,6 +518,7 @@ impl TableRow {
 
 /// A single cell within a [`TableRow`].
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TableCell {
     /// Number of columns spanned by this cell (must be `>= 1`).
     pub col_span: u32,
@@ -505,8 +526,12 @@ pub struct TableCell {
     pub row_span: u32,
     /// Optional explicit cell width in points.
     pub width: Option<Pt>,
-    /// Optional cell-level borders.
+    /// Optional cell-level borders (overrides table default borders).
     pub borders: Option<Borders>,
+    /// Optional cell background fill color (shading).
+    pub background: Option<Color>,
+    /// Optional vertical alignment of blocks inside this cell.
+    pub vertical_alignment: Option<VerticalAlignment>,
     /// Blocks contained inside this cell.
     pub blocks: Vec<Block>,
 }
@@ -525,6 +550,8 @@ impl TableCell {
             row_span: 1,
             width: None,
             borders: None,
+            background: None,
+            vertical_alignment: None,
             blocks: Vec::new(),
         }
     }
@@ -548,10 +575,35 @@ impl TableCell {
         self.row_span = row_span;
         self
     }
+
+    /// Sets an explicit cell width in points.
+    pub const fn with_width(mut self, width: Pt) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    /// Sets cell-level borders.
+    pub const fn with_borders(mut self, borders: Borders) -> Self {
+        self.borders = Some(borders);
+        self
+    }
+
+    /// Sets the cell background fill color (shading).
+    pub const fn with_background(mut self, color: Color) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    /// Sets the vertical alignment of content inside this cell.
+    pub const fn with_vertical_alignment(mut self, alignment: VerticalAlignment) -> Self {
+        self.vertical_alignment = Some(alignment);
+        self
+    }
 }
 
 /// Ordering kind of a [`List`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ListKind {
     /// Numbered list (`1.`, `2.`, ...).
     Ordered,
@@ -561,6 +613,7 @@ pub enum ListKind {
 
 /// A list block containing ordered or unordered items.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct List {
     /// Ordered or unordered list kind.
     pub kind: ListKind,
@@ -588,6 +641,7 @@ impl List {
 
 /// A single item within a [`List`].
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ListItem {
     /// Zero-based nesting level.
     pub level: u8,

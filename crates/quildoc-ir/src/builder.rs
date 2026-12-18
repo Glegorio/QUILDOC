@@ -10,7 +10,7 @@ use crate::ir::{
     ListItem, ListKind, PageSetup, Paragraph, Section, Table, TableCell, TableRow, TextRun,
 };
 use crate::resource::{ImageFormat, ResourceId};
-use crate::style::{Alignment, ParagraphStyle, Style, TextStyle};
+use crate::style::{Alignment, Borders, Color, ParagraphStyle, Style, TextStyle};
 use crate::units::Pt;
 
 impl Document {
@@ -441,5 +441,29 @@ impl Table {
             table.push_row(row);
         }
         table
+    }
+
+    /// Enables zebra striping by applying `stripe_color` to alternating body rows.
+    pub const fn striped(mut self, stripe_color: Color) -> Self {
+        self.style.stripe_color = Some(stripe_color);
+        self
+    }
+
+    /// Sets the default background fill color for header rows.
+    pub const fn with_header_background(mut self, color: Color) -> Self {
+        self.style.header_background = Some(color);
+        self
+    }
+
+    /// Sets the table-level borders.
+    pub const fn with_borders(mut self, borders: Borders) -> Self {
+        self.style.borders = borders;
+        self
+    }
+
+    /// Sets the default cell padding in points.
+    pub const fn with_cell_padding(mut self, padding: Pt) -> Self {
+        self.style.cell_padding = Some(padding);
+        self
     }
 }

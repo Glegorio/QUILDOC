@@ -108,6 +108,49 @@ pub fn open_xlsx_bytes(
     quildoc_ooxml::XlsxWorkbook::from_bytes(bytes)
 }
 
+/// Validates and saves a [`quildoc_ooxml::Workbook`] to an `.xlsx` file on disk.
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError::InvalidPackage`] if the workbook has no
+/// sheets or invalid sheet names, or [`quildoc_ooxml::OoxmlError::Io`] /
+/// [`quildoc_ooxml::OoxmlError::Zip`] on write failure.
+#[cfg(feature = "xlsx")]
+pub fn write_xlsx(
+    workbook: &quildoc_ooxml::Workbook,
+    path: impl AsRef<std::path::Path>,
+) -> Result<(), quildoc_ooxml::OoxmlError> {
+    quildoc_ooxml::XlsxWriter::save(workbook, path)
+}
+
+/// Validates and serializes a [`quildoc_ooxml::Workbook`] into `.xlsx` bytes in memory.
+///
+/// # Errors
+///
+/// Returns [`quildoc_ooxml::OoxmlError::InvalidPackage`] if the workbook is
+/// invalid, or [`quildoc_ooxml::OoxmlError::Zip`] on archive serialization failure.
+#[cfg(feature = "xlsx")]
+pub fn to_xlsx_bytes(
+    workbook: &quildoc_ooxml::Workbook,
+) -> Result<Vec<u8>, quildoc_ooxml::OoxmlError> {
+    quildoc_ooxml::XlsxWriter::write_to_bytes(workbook)
+}
+
+/// Exports a [`quildoc_ir::Document`] to clean GitHub Flavored Markdown (GFM).
+pub fn to_markdown(document: &quildoc_ir::Document) -> String {
+    quildoc_ir::to_markdown(document)
+}
+
+/// Exports a [`quildoc_ir::Document`] to a complete, self-contained HTML5 document.
+pub fn to_html(document: &quildoc_ir::Document) -> String {
+    quildoc_ir::to_html(document)
+}
+
+/// Exports only the inner semantic HTML body fragment of a [`quildoc_ir::Document`].
+pub fn to_html_fragment(document: &quildoc_ir::Document) -> String {
+    quildoc_ir::to_html_fragment(document)
+}
+
 /// Renders a [`quildoc_ir::Document`] to PDF 1.7 bytes using a custom [`quildoc_layout::FontRegistry`].
 ///
 /// # Errors
@@ -174,8 +217,8 @@ pub mod prelude {
         ImageBlock, ImageFormat, ImageResource, Inline, InlineImage, LineBreak, Link, List,
         ListItem, ListKind, Margins, Metadata, Orientation, PageSetup, Paragraph, ParagraphStyle,
         Pt, ReadOutput, ResolvedParagraphStyle, ResolvedTextStyle, ResourceId, Resources, Section,
-        Style, StyleId, Stylesheet, Table, TableCell, TableRow, TableStyle, TextRun, TextStyle,
-        UnderlineStyle,
+        Style, StyleId, Stylesheet, Table, TableCell, TableRow, TableStyle, TemplateContext,
+        TemplateEngine, TemplateReport, TextRun, TextStyle, UnderlineStyle, VerticalAlignment,
     };
 
     #[cfg(any(feature = "docx", feature = "xlsx"))]
@@ -186,8 +229,9 @@ pub mod prelude {
 
     #[cfg(feature = "xlsx")]
     pub use quildoc_ooxml::{
-        Cell, CellCoord, CellValue, DateSystem, MergedRange, Row, Sheet, SheetInfo, SheetState,
-        XlsxDateTime, XlsxStreamReader, XlsxWorkbook,
+        Cell, CellCoord, CellInput, CellValue, DateSystem, IntoRow, MergedRange, Row, Sheet,
+        SheetBuilder, SheetInfo, SheetState, Workbook, XlsxDateTime, XlsxStreamReader,
+        XlsxWorkbook, XlsxWriter,
     };
 
     #[cfg(feature = "pdf")]

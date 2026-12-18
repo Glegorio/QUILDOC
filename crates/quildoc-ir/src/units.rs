@@ -21,6 +21,7 @@ pub const EMUS_PER_POINT: f64 = 12_700.0;
 
 /// A length expressed in typographic points (`1 pt = 1/72 inch`).
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Pt(pub f32);
 
 impl Pt {

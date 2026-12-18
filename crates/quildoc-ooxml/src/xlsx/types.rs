@@ -142,6 +142,43 @@ pub struct XlsxDateTime {
 }
 
 impl XlsxDateTime {
+    /// Creates a new [`XlsxDateTime`] with explicit date and time components.
+    pub const fn new(year: i32, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> Self {
+        Self {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second,
+        }
+    }
+
+    /// Creates a date-only [`XlsxDateTime`] at `00:00:00`.
+    pub const fn date(year: i32, month: u8, day: u8) -> Self {
+        Self::new(year, month, day, 0, 0, 0)
+    }
+
+    /// Converts this date/time to an Excel serial number under the given [`DateSystem`].
+    pub fn to_excel_serial(self, system: DateSystem) -> f64 {
+        let unix_days = days_from_civil(self.year, self.month, self.day);
+        let serial_days = match system {
+            DateSystem::Epoch1900 => {
+                // Reverse of the 1900 leap-year bug offset:
+                // 1900-03-01 is unix_days = -25508 -> serial 61 (unix_days + 25569).
+                let raw = unix_days + 25_569;
+                if raw <= 60 { raw - 1 } else { raw }
+            }
+            DateSystem::Epoch1904 => unix_days + 24_107,
+        };
+        let secs =
+            f64::from(self.hour) * 3600.0 + f64::from(self.minute) * 60.0 + f64::from(self.second);
+        #[allow(clippy::cast_precision_loss)]
+        {
+            serial_days as f64 + (secs / 86_400.0)
+        }
+    }
+
     /// Converts an Excel serial date/time number into [`XlsxDateTime`] using
     /// the workbook's [`DateSystem`] (`1900` or `1904`).
     ///
@@ -229,6 +266,19 @@ fn civil_from_days(z: i64) -> (i32, u8, u8) {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = y + i64::from(m <= 2);
     (year as i32, m as u8, d as u8)
+}
+
+/// Howard Hinnant's days-from-civil algorithm converting Gregorian `(year, month, day)`
+/// to days since `1970-01-01`.
+fn days_from_civil(year: i32, month: u8, day: u8) -> i64 {
+    let y = i64::from(year) - i64::from(month <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let m = i64::from(month);
+    let d = i64::from(day);
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 /// Typed value of a spreadsheet cell.

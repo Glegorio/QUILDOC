@@ -28,6 +28,7 @@ pub use docx::{DocxReader, DocxWriter};
 
 #[cfg(feature = "xlsx")]
 pub use xlsx::{
-    Cell, CellCoord, CellValue, DateSystem, MergedRange, Row, Sheet, SheetDimensions, SheetInfo,
-    SheetState, XlsxDateTime, XlsxStreamReader, XlsxWorkbook,
+    Cell, CellCoord, CellInput, CellValue, DateSystem, IntoRow, MergedRange, Row, Sheet,
+    SheetBuilder, SheetDimensions, SheetInfo, SheetState, Workbook, XlsxDateTime, XlsxStreamReader,
+    XlsxWorkbook, XlsxWriter,
 };

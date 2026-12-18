@@ -4,6 +4,23 @@ Todas as alterações relevantes do projeto `quildoc` são documentadas neste ar
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-18
+
+### Added
+- **Escrita de Planilhas XLSX (`quildoc-ooxml` + `quildoc`, feature `xlsx`):**
+  - `Workbook`, `SheetBuilder`, `CellInput`, `IntoRow` (com suporte a arrays, slices, `Vec` e tuplas heterogêneas de até 12 colunas) e `XlsxWriter` (`write_to_bytes`, `write_seek`, `save`).
+  - Atalhos de fachada `quildoc::write_xlsx` e `quildoc::to_xlsx_bytes`.
+  - Suporte completo a múltiplas abas, cabeçalhos estilizados, números, booleanos, datas (`1900`/`1904` via `XlsxDateTime::to_excel_serial`), fórmulas (com ou sem valor em cache), largura automática/customizada de colunas, painel congelado (`freeze_header`) e células mescladas.
+- **Serialização `serde` no Document IR (`quildoc-ir` + `quildoc`, feature `serde`):**
+  - `#[derive(Serialize, Deserialize)]` em toda a árvore do `Document` IR, `Stylesheet`, `Resources` (`Arc<[u8]>`), `Pt` e `Diagnostics` atrás da feature opcional `serde`.
+- **Estilização Rica de Tabelas (`quildoc-ir`, `quildoc-ooxml`, `quildoc-layout`, `quildoc-pdf`):**
+  - Cor de fundo por célula (`TableCell::background` / `w:shd`), bordas individuais por lado (`Borders::none().with_top/right/bottom/left`), alinhamento vertical (`VerticalAlignment::{Top, Middle, Bottom}` / `w:vAlign`), cor de cabeçalho (`Table::with_header_background`) e zebra striping automático (`Table::striped`) no DOCX, LayoutEngine, PDF e HTML.
+- **Motor de Templates Avançado (`quildoc-ir`):**
+  - `Document::replace_all(&[...])` para substituição em lote.
+  - `TemplateEngine`, `TemplateContext`, `TemplateReport` e `Document::apply_template(&ctx)` suportando variáveis `{{KEY}}`, condicionais em bloco e inline (`{{#if}}`/`{{#unless}}`), loops de blocos (`{{#each}}`) e clonagem dinâmica de linhas de tabela.
+- **Exportação para Markdown (GFM) e HTML5 (`quildoc-ir` + `quildoc`):**
+  - `quildoc::to_markdown`, `quildoc::to_html`, `quildoc::to_html_fragment` (e métodos equivalentes em `Document`) com zero dependências externas, suporte a tabelas GFM, listas, estilos de tabela, filtro de URIs seguras e imagens Base64 embutidas no HTML autocontido.
+
 ## [0.1.2] - 2026-12-17
 
 ### Changed
