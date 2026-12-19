@@ -4,14 +4,19 @@
 //! **Easy to understand, easy to write, easy to debug.**
 
 use std::fmt::Write as _;
+use std::path::Path;
+use std::sync::Arc;
 
+use crate::error::CoreError;
 use crate::ir::{
     Block, Document, HeaderFooter, ImageBlock, Inline, InlineImage, LineBreak, Link, List,
     ListItem, ListKind, PageSetup, Paragraph, Section, Table, TableCell, TableOfContents, TableRow,
     TextRun, Watermark,
 };
 use crate::resource::{ImageFormat, ResourceId};
-use crate::style::{Alignment, Borders, Color, ParagraphStyle, Style, TextStyle};
+use crate::style::{
+    Alignment, Border, Borders, IntoColor, ParagraphStyle, Style, TextStyle, VerticalAlignment,
+};
 use crate::units::Pt;
 
 impl Document {
@@ -91,12 +96,22 @@ impl Document {
         self
     }
 
+    /// Short alias for [`Document::header_text`].
+    pub fn header(self, text: impl Into<String>) -> Self {
+        self.header_text(text)
+    }
+
     /// Sets a plain-text running footer on the active section.
     pub fn footer_text(mut self, text: impl Into<String>) -> Self {
         let mut hf = HeaderFooter::new();
         hf.push_block(Block::Paragraph(Paragraph::from_text(text)));
         self.active_section_mut().footer = Some(hf);
         self
+    }
+
+    /// Short alias for [`Document::footer_text`].
+    pub fn footer(self, text: impl Into<String>) -> Self {
+        self.footer_text(text)
     }
 
     /// Configures whether the first page of the active section uses its own header/footer.
@@ -116,6 +131,11 @@ impl Document {
         self
     }
 
+    /// Short alias for [`Document::first_page_header_text`].
+    pub fn first_header(self, text: impl Into<String>) -> Self {
+        self.first_page_header_text(text)
+    }
+
     /// Sets a plain-text footer exclusively for the first page of the active section
     /// (automatically enables `different_first_page`).
     pub fn first_page_footer_text(mut self, text: impl Into<String>) -> Self {
@@ -125,6 +145,11 @@ impl Document {
         sec.different_first_page = true;
         sec.first_page_footer = Some(hf);
         self
+    }
+
+    /// Short alias for [`Document::first_page_footer_text`].
+    pub fn first_footer(self, text: impl Into<String>) -> Self {
+        self.first_page_footer_text(text)
     }
 
     /// Adds a translucent diagonal watermark rendered on every page.
@@ -146,6 +171,11 @@ impl Document {
         self
     }
 
+    /// Short alias for [`Document::table_of_contents`].
+    pub fn toc(self, title: impl Into<String>) -> Self {
+        self.table_of_contents(title)
+    }
+
     /// Appends a bold heading paragraph (16pt) to the active section.
     pub fn heading(mut self, text: impl Into<String>) -> Self {
         let heading = Paragraph::new()
@@ -165,6 +195,20 @@ impl Document {
     pub fn paragraph(mut self, text: impl Into<String>) -> Self {
         self.active_section_mut()
             .push_paragraph(Paragraph::from_text(text));
+        self
+    }
+
+    /// Appends a justified plain-text paragraph (`Alignment::Justify`) to the active section.
+    pub fn justified(mut self, text: impl Into<String>) -> Self {
+        self.active_section_mut()
+            .push_paragraph(Paragraph::from_text(text).align(Alignment::Justify));
+        self
+    }
+
+    /// Appends a centered plain-text paragraph (`Alignment::Center`) to the active section.
+    pub fn centered(mut self, text: impl Into<String>) -> Self {
+        self.active_section_mut()
+            .push_paragraph(Paragraph::from_text(text).align(Alignment::Center));
         self
     }
 
@@ -245,10 +289,137 @@ impl Document {
         self
     }
 
+    /// Builds and appends a richly styled [`Table`] via a closure (`TableBuilder`).
+    ///
+    /// # Example
+    /// ```rust
+    /// use quildoc_ir::Document;
+    ///
+    /// let doc = Document::a4().table(|t| {
+    ///     t.header(["Produto", "Qtd", "Total"])
+    ///      .row(["Licença", "2", "R$ 2.400"])
+    ///      .header_bg("#1E293B")
+    ///      .striped("#F1F5F9")
+    /// });
+    /// assert_eq!(doc.tables().count(), 1);
+    /// ```
+    pub fn table<F>(mut self, build: F) -> Self
+    where
+        F: FnOnce(TableBuilder) -> TableBuilder,
+    {
+        let table = build(TableBuilder::new()).build();
+        self.active_section_mut().push_table(table);
+        self
+    }
+
     /// Appends a pre-built [`Table`] to the active section.
     pub fn add_table(mut self, table: Table) -> Self {
         self.active_section_mut().push_table(table);
         self
+    }
+
+    /// Registers an image from raw bytes, automatically detecting PNG, JPEG, WebP, or SVG
+    /// format and preserving its intrinsic aspect ratio at the requested `width`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::UnsupportedImageFormat`] if `bytes` cannot be identified as
+    /// PNG, JPEG, WebP, or SVG.
+    pub fn image_bytes(
+        mut self,
+        bytes: impl Into<Arc<[u8]>>,
+        width: impl Into<Pt>,
+    ) -> Result<Self, CoreError> {
+        let data: Arc<[u8]> = bytes.into();
+        let format = ImageFormat::detect(&data, None).ok_or_else(|| {
+            CoreError::UnsupportedImageFormat("could not detect image format from bytes".to_owned())
+        })?;
+        let id = self.resources.insert_image(format, data);
+        self.active_section_mut()
+            .push_block(Block::Image(ImageBlock {
+                resource_id: id,
+                width: Some(width.into()),
+                height: None,
+                alt_text: None,
+                alignment: Some(Alignment::Center),
+            }));
+        Ok(self)
+    }
+
+    /// Reads an image file from disk (`PNG`, `JPEG`, `WebP`, or `SVG`), auto-detects its
+    /// format, and appends it as a centered block image preserving its aspect ratio at `width`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Io`] if the file cannot be read, or
+    /// [`CoreError::UnsupportedImageFormat`] if the format is not recognized.
+    pub fn image_file(
+        mut self,
+        path: impl AsRef<Path>,
+        width: impl Into<Pt>,
+    ) -> Result<Self, CoreError> {
+        let path_ref = path.as_ref();
+        let bytes = std::fs::read(path_ref)?;
+        let format = ImageFormat::detect(&bytes, Some(path_ref)).ok_or_else(|| {
+            CoreError::UnsupportedImageFormat(format!("file '{}'", path_ref.display()))
+        })?;
+        let alt = path_ref
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(ToOwned::to_owned);
+        let id = self.resources.insert_image_with_metadata(
+            format,
+            bytes,
+            None,
+            None,
+            path_ref
+                .file_name()
+                .and_then(|s| s.to_str())
+                .map(ToOwned::to_owned),
+        );
+        self.active_section_mut()
+            .push_block(Block::Image(ImageBlock {
+                resource_id: id,
+                width: Some(width.into()),
+                height: None,
+                alt_text: alt,
+                alignment: Some(Alignment::Center),
+            }));
+        Ok(self)
+    }
+
+    /// Reads an image file from disk (`PNG`, `JPEG`, `WebP`, or `SVG`) and appends it with
+    /// explicit `(width, height)` dimensions in points.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Io`] if the file cannot be read, or
+    /// [`CoreError::UnsupportedImageFormat`] if the format is not recognized.
+    pub fn image_fit(
+        mut self,
+        path: impl AsRef<Path>,
+        width: impl Into<Pt>,
+        height: impl Into<Pt>,
+    ) -> Result<Self, CoreError> {
+        let path_ref = path.as_ref();
+        let bytes = std::fs::read(path_ref)?;
+        let format = ImageFormat::detect(&bytes, Some(path_ref)).ok_or_else(|| {
+            CoreError::UnsupportedImageFormat(format!("file '{}'", path_ref.display()))
+        })?;
+        let alt = path_ref
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(ToOwned::to_owned);
+        let id = self.resources.insert_image(format, bytes);
+        self.active_section_mut()
+            .push_block(Block::Image(ImageBlock {
+                resource_id: id,
+                width: Some(width.into()),
+                height: Some(height.into()),
+                alt_text: alt,
+                alignment: Some(Alignment::Center),
+            }));
+        Ok(self)
     }
 
     /// Registers an image in [`Document::resources`] and appends it as a centered block image.
@@ -522,16 +693,23 @@ impl Table {
         table
     }
 
-    /// Enables zebra striping by applying `stripe_color` to alternating body rows.
-    pub const fn striped(mut self, stripe_color: Color) -> Self {
-        self.style.stripe_color = Some(stripe_color);
+    /// Enables zebra striping by applying `stripe_color` to alternating body rows
+    /// (accepts [`crate::Color`], hex `"#F1F5F9"`, or RGB tuple).
+    pub fn striped(mut self, stripe_color: impl IntoColor) -> Self {
+        self.style.stripe_color = Some(stripe_color.into_color());
         self
     }
 
-    /// Sets the default background fill color for header rows.
-    pub const fn with_header_background(mut self, color: Color) -> Self {
-        self.style.header_background = Some(color);
+    /// Sets the default background fill color for header rows
+    /// (accepts [`crate::Color`], hex `"#1E293B"`, or RGB tuple).
+    pub fn with_header_background(mut self, color: impl IntoColor) -> Self {
+        self.style.header_background = Some(color.into_color());
         self
+    }
+
+    /// Short alias for [`Table::with_header_background`].
+    pub fn header_bg(self, color: impl IntoColor) -> Self {
+        self.with_header_background(color)
     }
 
     /// Sets the table-level borders.
@@ -541,8 +719,237 @@ impl Table {
     }
 
     /// Sets the default cell padding in points.
-    pub const fn with_cell_padding(mut self, padding: Pt) -> Self {
-        self.style.cell_padding = Some(padding);
+    pub fn with_cell_padding(mut self, padding: impl Into<Pt>) -> Self {
+        self.style.cell_padding = Some(padding.into());
         self
+    }
+
+    /// Short alias for [`Table::with_cell_padding`].
+    pub fn padding(self, padding: impl Into<Pt>) -> Self {
+        self.with_cell_padding(padding)
+    }
+}
+
+/// Fluent Layer-1 builder for constructing richly styled tables inside [`Document::table`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TableBuilder {
+    table: Table,
+}
+
+impl TableBuilder {
+    /// Creates an empty [`TableBuilder`].
+    pub const fn new() -> Self {
+        Self {
+            table: Table::new(),
+        }
+    }
+
+    /// Appends a header row from plain-text cell values.
+    pub fn header<I, S>(mut self, cells: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let row_cells: Vec<TableCell> = cells.into_iter().map(TableCell::from_text).collect();
+        self.table.push_row(TableRow::header(row_cells));
+        self
+    }
+
+    /// Appends a styled header row built with a [`RowBuilder`] closure.
+    pub fn styled_header<F>(mut self, build: F) -> Self
+    where
+        F: FnOnce(RowBuilder) -> RowBuilder,
+    {
+        let mut row = build(RowBuilder::new()).build();
+        row.is_header = true;
+        self.table.push_row(row);
+        self
+    }
+
+    /// Appends a body row from plain-text cell values.
+    pub fn row<I, S>(mut self, cells: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut row = TableRow::new();
+        for text in cells {
+            row.push_cell(TableCell::from_text(text));
+        }
+        self.table.push_row(row);
+        self
+    }
+
+    /// Appends a styled body row built with a [`RowBuilder`] closure.
+    pub fn styled_row<F>(mut self, build: F) -> Self
+    where
+        F: FnOnce(RowBuilder) -> RowBuilder,
+    {
+        let row = build(RowBuilder::new()).build();
+        self.table.push_row(row);
+        self
+    }
+
+    /// Sets the default background fill color for header rows (e.g. `"#1E293B"`).
+    pub fn header_bg(mut self, color: impl IntoColor) -> Self {
+        self.table.style.header_background = Some(color.into_color());
+        self
+    }
+
+    /// Enables alternating zebra-stripe shading on body rows (e.g. `"#F1F5F9"`).
+    pub fn striped(mut self, color: impl IntoColor) -> Self {
+        self.table.style.stripe_color = Some(color.into_color());
+        self
+    }
+
+    /// Sets uniform cell padding in points (e.g. `6.0`).
+    pub fn padding(mut self, padding: impl Into<Pt>) -> Self {
+        self.table.style.cell_padding = Some(padding.into());
+        self
+    }
+
+    /// Sets uniform borders on all sides of the table (e.g. `.borders(0.5, "#CBD5E1")`).
+    pub fn borders(mut self, width: impl Into<Pt>, color: impl IntoColor) -> Self {
+        self.table.style.borders = Borders::all(Border::new(width, color));
+        self
+    }
+
+    /// Sets custom per-side table borders.
+    pub const fn custom_borders(mut self, borders: Borders) -> Self {
+        self.table.style.borders = borders;
+        self
+    }
+
+    /// Sets explicit column widths in points.
+    pub fn column_widths<I, P>(mut self, widths: I) -> Self
+    where
+        I: IntoIterator<Item = P>,
+        P: Into<Pt>,
+    {
+        self.table.column_widths = widths.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Sets horizontal alignment of the table on the page.
+    pub const fn align(mut self, alignment: Alignment) -> Self {
+        self.table.style.alignment = Some(alignment);
+        self
+    }
+
+    /// Consumes this builder and returns the constructed [`Table`].
+    pub fn build(self) -> Table {
+        self.table
+    }
+}
+
+/// Fluent builder for a single row with per-cell styling inside [`TableBuilder::styled_row`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RowBuilder {
+    row: TableRow,
+}
+
+impl RowBuilder {
+    /// Creates an empty [`RowBuilder`].
+    pub const fn new() -> Self {
+        Self {
+            row: TableRow::new(),
+        }
+    }
+
+    /// Appends a new cell with plain text. Subsequent cell modifiers (`.bg()`, `.bold()`,
+    /// `.valign()`, `.col_span()`, etc.) apply to this cell.
+    pub fn cell(mut self, text: impl Into<String>) -> Self {
+        self.row.push_cell(TableCell::from_text(text));
+        self
+    }
+
+    /// Sets the background color of the most recently added cell (e.g. `"#FEF3C7"`).
+    pub fn bg(mut self, color: impl IntoColor) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            cell.background = Some(color.into_color());
+        }
+        self
+    }
+
+    /// Sets the vertical alignment of the most recently added cell.
+    pub fn valign(mut self, alignment: VerticalAlignment) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            cell.vertical_alignment = Some(alignment);
+        }
+        self
+    }
+
+    /// Sets the horizontal column span of the most recently added cell.
+    pub fn col_span(mut self, span: u32) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            cell.col_span = span;
+        }
+        self
+    }
+
+    /// Sets the vertical row span of the most recently added cell.
+    pub fn row_span(mut self, span: u32) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            cell.row_span = span;
+        }
+        self
+    }
+
+    /// Sets an explicit width in points on the most recently added cell.
+    pub fn width(mut self, width: impl Into<Pt>) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            cell.width = Some(width.into());
+        }
+        self
+    }
+
+    /// Sets custom borders on the most recently added cell.
+    pub fn borders(mut self, borders: Borders) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            cell.borders = Some(borders);
+        }
+        self
+    }
+
+    /// Makes the text in the most recently added cell bold.
+    pub fn bold(mut self) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            for block in &mut cell.blocks {
+                if let Block::Paragraph(p) = block {
+                    p.style.text.bold = Some(true);
+                }
+            }
+        }
+        self
+    }
+
+    /// Sets the text color of the most recently added cell (e.g. `"#FFFFFF"`).
+    pub fn color(mut self, color: impl IntoColor) -> Self {
+        let c = color.into_color();
+        if let Some(cell) = self.row.cells.last_mut() {
+            for block in &mut cell.blocks {
+                if let Block::Paragraph(p) = block {
+                    p.style.text.color = Some(c);
+                }
+            }
+        }
+        self
+    }
+
+    /// Sets the horizontal alignment of paragraphs inside the most recently added cell.
+    pub fn align(mut self, alignment: Alignment) -> Self {
+        if let Some(cell) = self.row.cells.last_mut() {
+            for block in &mut cell.blocks {
+                if let Block::Paragraph(p) = block {
+                    p.style.alignment = Some(alignment);
+                }
+            }
+        }
+        self
+    }
+
+    /// Consumes this builder and returns the constructed [`TableRow`].
+    pub fn build(self) -> TableRow {
+        self.row
     }
 }

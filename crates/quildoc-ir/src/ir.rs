@@ -5,8 +5,8 @@
 
 use crate::resource::{ResourceId, Resources};
 use crate::style::{
-    Alignment, Borders, Color, ParagraphStyle, StyleId, Stylesheet, TableStyle, TextStyle,
-    VerticalAlignment,
+    Alignment, Borders, Color, IntoColor, ParagraphStyle, StyleId, Stylesheet, TableStyle,
+    TextStyle, VerticalAlignment,
 };
 use crate::units::Pt;
 
@@ -74,15 +74,25 @@ impl Watermark {
     }
 
     /// Sets the watermark font size in points.
-    pub const fn with_font_size(mut self, font_size: Pt) -> Self {
-        self.font_size = font_size;
+    pub fn with_font_size(mut self, font_size: impl Into<Pt>) -> Self {
+        self.font_size = font_size.into();
         self
     }
 
-    /// Sets the watermark foreground color.
-    pub const fn with_color(mut self, color: Color) -> Self {
-        self.color = color;
+    /// Short alias for [`Watermark::with_font_size`].
+    pub fn size(self, font_size: impl Into<Pt>) -> Self {
+        self.with_font_size(font_size)
+    }
+
+    /// Sets the watermark foreground color (accepts [`Color`], hex `"#94A3B8"`, or RGB tuple).
+    pub fn with_color(mut self, color: impl IntoColor) -> Self {
+        self.color = color.into_color();
         self
+    }
+
+    /// Short alias for [`Watermark::with_color`].
+    pub fn color(self, color: impl IntoColor) -> Self {
+        self.with_color(color)
     }
 
     /// Sets the watermark opacity (`0.0..=1.0`).
@@ -91,10 +101,20 @@ impl Watermark {
         self
     }
 
+    /// Short alias for [`Watermark::with_opacity`].
+    pub const fn opacity(self, opacity: f32) -> Self {
+        self.with_opacity(opacity)
+    }
+
     /// Sets the counter-clockwise rotation angle in degrees.
     pub const fn with_angle(mut self, angle_deg: f32) -> Self {
         self.angle_deg = angle_deg;
         self
+    }
+
+    /// Short alias for [`Watermark::with_angle`].
+    pub const fn angle(self, angle_deg: f32) -> Self {
+        self.with_angle(angle_deg)
     }
 }
 
@@ -683,9 +703,14 @@ impl TableCell {
     }
 
     /// Sets an explicit cell width in points.
-    pub const fn with_width(mut self, width: Pt) -> Self {
-        self.width = Some(width);
+    pub fn with_width(mut self, width: impl Into<Pt>) -> Self {
+        self.width = Some(width.into());
         self
+    }
+
+    /// Short alias for [`TableCell::with_width`].
+    pub fn width(self, width: impl Into<Pt>) -> Self {
+        self.with_width(width)
     }
 
     /// Sets cell-level borders.
@@ -694,16 +719,31 @@ impl TableCell {
         self
     }
 
-    /// Sets the cell background fill color (shading).
-    pub const fn with_background(mut self, color: Color) -> Self {
-        self.background = Some(color);
+    /// Short alias for [`TableCell::with_borders`].
+    pub const fn borders(self, borders: Borders) -> Self {
+        self.with_borders(borders)
+    }
+
+    /// Sets the cell background fill color (accepts [`Color`], hex `"#FEF3C7"`, or RGB tuple).
+    pub fn with_background(mut self, color: impl IntoColor) -> Self {
+        self.background = Some(color.into_color());
         self
+    }
+
+    /// Short alias for [`TableCell::with_background`].
+    pub fn bg(self, color: impl IntoColor) -> Self {
+        self.with_background(color)
     }
 
     /// Sets the vertical alignment of content inside this cell.
     pub const fn with_vertical_alignment(mut self, alignment: VerticalAlignment) -> Self {
         self.vertical_alignment = Some(alignment);
         self
+    }
+
+    /// Short alias for [`TableCell::with_vertical_alignment`].
+    pub const fn valign(self, alignment: VerticalAlignment) -> Self {
+        self.with_vertical_alignment(alignment)
     }
 }
 

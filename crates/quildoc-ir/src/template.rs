@@ -184,6 +184,154 @@ impl Document {
     pub fn apply_template(&mut self, context: &TemplateContext) -> TemplateReport {
         TemplateEngine::render(self, context)
     }
+
+    /// Renders this document as a template directly from any [`serde::Serialize`] value
+    /// (such as a Rust struct or `serde_json::json!({ ... })`).
+    ///
+    /// - Scalar fields (`String`, numbers) populate `{{KEY}}` placeholders (nested objects
+    ///   are flattened with dot notation, e.g. `{{cliente.nome}}`).
+    /// - Boolean fields populate `{{#if KEY}}` / `{{#unless KEY}}` conditionals.
+    /// - Arrays of objects populate `{{#each KEY}}` block loops and dynamic table rows.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::CoreError::TemplateData`] if `data` fails serialization or does not
+    /// serialize to a JSON object at the top level.
+    #[cfg(feature = "serde")]
+    pub fn render<T: serde::Serialize>(
+        &mut self,
+        data: &T,
+    ) -> Result<TemplateReport, crate::CoreError> {
+        let ctx = TemplateContext::from_serialize(data)?;
+        Ok(self.apply_template(&ctx))
+    }
+
+    /// Serializes this [`Document`] into a pretty-printed JSON string.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::CoreError::Serialization`] if JSON encoding fails.
+    #[cfg(feature = "serde")]
+    pub fn to_json(&self) -> Result<String, crate::CoreError> {
+        serde_json::to_string_pretty(self)
+            .map_err(|err| crate::CoreError::Serialization(err.to_string()))
+    }
+
+    /// Deserializes a [`Document`] from a JSON string.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::CoreError::Serialization`] if `json` is malformed or does not
+    /// match the [`Document`] schema.
+    #[cfg(feature = "serde")]
+    pub fn from_json(json: &str) -> Result<Self, crate::CoreError> {
+        serde_json::from_str(json).map_err(|err| crate::CoreError::Serialization(err.to_string()))
+    }
+}
+
+#[cfg(feature = "serde")]
+impl TemplateContext {
+    /// Builds a [`TemplateContext`] directly from any [`serde::Serialize`] Rust struct
+    /// or `serde_json::Value` (must serialize to a top-level key-value object).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::CoreError::TemplateData`] if serialization fails or the root value
+    /// is not an object/map.
+    pub fn from_serialize<T: serde::Serialize>(data: &T) -> Result<Self, crate::CoreError> {
+        let value = serde_json::to_value(data)
+            .map_err(|err| crate::CoreError::TemplateData(err.to_string()))?;
+        let Some(root) = value.as_object() else {
+            return Err(crate::CoreError::TemplateData(
+                "template data root must be a struct or JSON object".to_owned(),
+            ));
+        };
+        let mut ctx = Self::new();
+        populate_from_json_object("", root, &mut ctx);
+        Ok(ctx)
+    }
+}
+
+#[cfg(feature = "serde")]
+fn populate_from_json_object(
+    prefix: &str,
+    map: &serde_json::Map<String, serde_json::Value>,
+    ctx: &mut TemplateContext,
+) {
+    for (k, v) in map {
+        let full_key = if prefix.is_empty() {
+            k.clone()
+        } else {
+            format!("{prefix}.{k}")
+        };
+        match v {
+            serde_json::Value::Null => {
+                ctx.set_flag(full_key, false);
+            }
+            serde_json::Value::Bool(b) => {
+                ctx.set_flag(full_key.clone(), *b);
+                ctx.set_var(full_key, b.to_string());
+            }
+            serde_json::Value::Number(n) => {
+                ctx.set_var(full_key, n.to_string());
+            }
+            serde_json::Value::String(s) => {
+                ctx.set_var(full_key, s.clone());
+            }
+            serde_json::Value::Object(nested) => {
+                ctx.set_flag(full_key.clone(), !nested.is_empty());
+                populate_from_json_object(&full_key, nested, ctx);
+            }
+            serde_json::Value::Array(items) => {
+                let mut rows = Vec::with_capacity(items.len());
+                for item in items {
+                    let mut record = BTreeMap::new();
+                    match item {
+                        serde_json::Value::Object(obj) => {
+                            flatten_item_object("", obj, &mut record);
+                        }
+                        other => {
+                            record.insert("this".to_owned(), json_scalar_to_string(other));
+                        }
+                    }
+                    rows.push(record);
+                }
+                ctx.set_flag(full_key.clone(), !rows.is_empty());
+                ctx.lists.insert(full_key, rows);
+            }
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+fn flatten_item_object(
+    prefix: &str,
+    map: &serde_json::Map<String, serde_json::Value>,
+    out: &mut BTreeMap<String, String>,
+) {
+    for (k, v) in map {
+        let full_key = if prefix.is_empty() {
+            k.clone()
+        } else {
+            format!("{prefix}.{k}")
+        };
+        if let serde_json::Value::Object(nested) = v {
+            flatten_item_object(&full_key, nested, out);
+        } else {
+            out.insert(full_key, json_scalar_to_string(v));
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+fn json_scalar_to_string(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::Bool(b) => b.to_string(),
+        serde_json::Value::Number(n) => n.to_string(),
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
 }
 
 fn process_blocks(blocks: &mut Vec<Block>, ctx: &TemplateContext, report: &mut TemplateReport) {

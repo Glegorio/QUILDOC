@@ -60,7 +60,7 @@ cargo add quildoc
 
 ```toml
 [dependencies]
-quildoc = "0.3"
+quildoc = "0.4"
 ```
 
 **Diretamente pelo GitHub:**
@@ -85,7 +85,7 @@ Features padrão: `["docx", "xlsx", "pdf"]`. Desabilite o padrão para compilar 
 
 ```toml
 [dependencies]
-quildoc = { version = "0.3", default-features = false, features = ["docx", "pdf", "bundled-fonts"] }
+quildoc = { version = "0.4", default-features = false, features = ["docx", "pdf", "bundled-fonts"] }
 ```
 
 **MSRV:** Rust `1.85+` (Edition `2024`).
@@ -94,33 +94,46 @@ quildoc = { version = "0.3", default-features = false, features = ["docx", "pdf"
 
 ## Exemplo Rápido
 
+Projetado sob a **Regra dos 5 Minutos** ([docs/dx-rules.md](docs/dx-rules.md)): simplicidade quase Python para 80% dos casos, com controle total de baixo nível sempre disponível.
+
 ```rust
 use quildoc::prelude::*;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), QuildocError> {
     let mut doc = Document::a4()
         .title("Proposta Comercial")
-        .author("Equipe Engenharia")
-        .header_text("Proposta {{ANO}}")
-        .footer_text("Página {{PAGE}} de {{PAGES}}")
+        .watermark("RASCUNHO")
+        .header("Proposta {{ANO}} · Página {{PAGE}} de {{PAGES}}")
+        .toc("Sumário")
         .heading("Proposta para {{CLIENTE}}")
-        .rich_paragraph(|p| {
-            p.text("Preparado para ")
-                .bold("{{CLIENTE}}")
-                .text(" — ")
-                .link("https://example.org", "portal do cliente")
+        .justified("Preparado para {{CLIENTE}} em Rust puro, sem binários externos.")
+        .table(|t| {
+            t.header(["Serviço", "Qtd", "Total"])
+                .row(["Licença Anual", "2", "R$ 2.400,00"])
+                .row(["Implantação", "1", "Inclusa"])
+                .header_bg("#1E293B")
+                .striped("#F1F5F9")
+                .padding(6.0)
+        });
+
+    doc.replace_all(&[("{{CLIENTE}}", "Acme Ltda"), ("{{ANO}}", "2026")]);
+    // Com `feature = "serde"`, basta chamar `doc.render(&minha_struct)?`!
+
+    // Um único verbo salva em PDF, DOCX, HTML, Markdown ou JSON pela extensão
+    quildoc::save(&doc, "proposta.pdf")?;
+    quildoc::save(&doc, "proposta.docx")?;
+    quildoc::save(&doc, "proposta.html")?;
+    quildoc::save(&doc, "proposta.md")?;
+
+    // Planilhas XLSX multi-aba no mesmo estilo fluente
+    Workbook::new()
+        .sheet("Vendas", |s| {
+            s.freeze_header(true)
+                .header(["Produto", "Qtd", "Total"])
+                .row(("Licença Anual", 2, formula_cached("=B2*1200", 2400.0)))
         })
-        .bullet_list(["Entrega imediata", "Runtime em Rust puro"])
-        .table_with_header(["Item", "Valor"], [["Licença Anual", "R$ 1.200,00"]]);
+        .save("vendas.xlsx")?;
 
-    // Substitui placeholders mesmo quando fragmentados em vários TextRuns
-    doc.replace_text("{{CLIENTE}}", "Acme Tecnologia Ltda");
-    doc.replace_text("{{ANO}}", "2026");
-
-    quildoc::write_docx(&doc, "proposta.docx")?;
-    quildoc::write_pdf_default(&doc, "proposta.pdf")?;
-
-    println!("{}", doc.summary());
     Ok(())
 }
 ```

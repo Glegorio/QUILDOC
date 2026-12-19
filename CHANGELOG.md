@@ -4,6 +4,29 @@ Todas as alterações relevantes do projeto `quildoc` são documentadas neste ar
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-18
+
+### Added — DX Overhaul ("Modo Python" / Regra dos 5 Minutos)
+- **Conversões ergonômicas universais (`quildoc-ir`):**
+  - `From<f32>`, `From<u16>`, `From<i16>`, `From<u8>` para `Pt` — permitindo passar números diretos (`180.0`, `6.0`) sem `Pt::new(...)`.
+  - Trait `IntoColor` + `Color::parse` + `TryFrom<&str>` suportando hex (`"#RGB"`, `"#RRGGBB"`, `"#RRGGBBAA"`), nomes CSS (`"slate"`, `"purple"`, `"black"`, ...) e tuplas RGB `(r, g, b)` em tabelas, bordas, textos e marcas d'água.
+- **Builder fluente de tabelas (`TableBuilder` e `RowBuilder`):**
+  - `doc.table(|t| t.header(...).row(...).styled_row(|r| r.cell(...).bold().bg("#FEF3C7")).header_bg("#1E293B").striped("#F1F5F9").padding(6.0).borders(0.5, "#CBD5E1"))`.
+- **Templates direto de structs Rust e JSON (`feature = "serde"`):**
+  - `doc.render(&minha_struct)?` e `TemplateContext::from_serialize(&dados)?` convertendo automaticamente structs `serde::Serialize` e `serde_json::json!({...})` em variáveis, flags booleanas e listas `{{#each}}`.
+  - `doc.to_json()` e `Document::from_json(...)` nativos no `Document`.
+- **Imagens em 1 linha com detecção automática (`quildoc-ir`):**
+  - `ImageFormat::detect` (por magic bytes PNG/JPEG/WebP/SVG + fallback de extensão).
+  - `doc.image_bytes(bytes, 180.0)?`, `doc.image_file("logo.svg", 180.0)?` e `doc.image_fit("foto.png", 200.0, 120.0)?`.
+- **Fachada unificada e atalhos (`quildoc` + `quildoc-ooxml`):**
+  - `QuildocError` didático e unificado para toda a fachada.
+  - `quildoc::open("arquivo.docx|json")` e `quildoc::save(&doc, "saida.pdf|docx|html|md|json")` com despacho automático por extensão (usando `bundled-fonts` automaticamente em `.pdf` quando a feature está ativa).
+  - `Workbook::save("vendas.xlsx")`, `Workbook::to_bytes()`, `quildoc::formula(...)` e `quildoc::formula_cached(...)`.
+  - Aliases curtos e consistentes no `Document`: `.toc(...)`, `.header(...)`, `.footer(...)`, `.first_header(...)`, `.first_footer(...)`, `.justified(...)`, `.centered(...)`.
+- **CLI e Documentação:**
+  - Novo subcomando `quildoc convert <entrada> <saida>` na CLI e novo exemplo `quickstart_junior`.
+  - Regras permanentes de DX em `docs/dx-rules.md`, plano em `docs/dx-simplification-plan.md` e plano de fidelidade em `docs/round-trip-fidelity-plan.md`.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

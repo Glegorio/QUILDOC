@@ -16,6 +16,7 @@ pub mod style;
 pub mod template;
 pub mod units;
 
+pub use builder::{RowBuilder, TableBuilder};
 pub use diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLevel, Diagnostics};
 pub use error::CoreError;
 pub use export::{to_html, to_html_fragment, to_markdown};
@@ -27,8 +28,9 @@ pub use ir::{
 };
 pub use resource::{ImageFormat, ImageResource, ResourceId, Resources};
 pub use style::{
-    Alignment, Border, Borders, Color, ParagraphStyle, ResolvedParagraphStyle, ResolvedTextStyle,
-    Style, StyleId, Stylesheet, TableStyle, TextStyle, UnderlineStyle, VerticalAlignment,
+    Alignment, Border, Borders, Color, IntoColor, ParagraphStyle, ResolvedParagraphStyle,
+    ResolvedTextStyle, Style, StyleId, Stylesheet, TableStyle, TextStyle, UnderlineStyle,
+    VerticalAlignment,
 };
 pub use template::{TemplateContext, TemplateEngine, TemplateReport};
 pub use units::Pt;

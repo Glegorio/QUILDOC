@@ -1,15 +1,15 @@
-//! Fluxo completo fim a fim:
-//! Criar template -> serializar DOCX -> ler DOCX -> substituir placeholders -> gerar PDF.
+//! Fluxo completo fim a fim com o dialeto `v0.4.0`:
+//! Criar template estilizado -> DOCX -> preencher placeholders -> gerar PDF 1.7.
 
 use quildoc::prelude::*;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // 1. Criar um template DOCX em memória
+fn main() -> Result<(), QuildocError> {
     let template = Document::a4()
         .title("Contrato de Prestação de Serviços")
         .author("Equipe quildoc")
-        .header_text("Confidencial — Contrato {{NUMERO}}")
-        .footer_text("Página {{PAGE}} de {{PAGES}}")
+        .watermark("CONFIDENCIAL")
+        .header("Confidencial — Contrato {{NUMERO}}")
+        .footer("Página {{PAGE}} de {{PAGES}}")
         .heading("Contrato nº {{NUMERO}}")
         .rich_paragraph(|p| {
             p.text("Contratante: ")
@@ -19,22 +19,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .link("https://example.org", "https://example.org")
         })
         .bullet_list(["Entrega digital imediata", "Sem dependências nativas"])
-        .table_with_header(
-            ["Serviço", "Valor"],
-            [
-                ["Licença Enterprise", "R$ 2.400,00"],
-                ["Suporte 24x7", "Incluso"],
-            ],
-        );
+        .table(|t| {
+            t.header(["Serviço", "Valor"])
+                .row(["Licença Enterprise", "R$ 2.400,00"])
+                .row(["Suporte 24x7", "Incluso"])
+                .header_bg("#1E293B")
+                .striped("#F1F5F9")
+        });
 
     let docx_bytes = quildoc::to_docx_bytes(&template)?;
 
-    // 2. Ler o DOCX e substituir placeholders
     let mut doc = quildoc::read_docx_bytes(&docx_bytes)?;
-    doc.replace_text("{{NUMERO}}", "2026-0042");
-    doc.replace_text("{{CLIENTE}}", "Acme Tecnologia Ltda");
+    doc.replace_all(&[
+        ("{{NUMERO}}", "2026-0042"),
+        ("{{CLIENTE}}", "Acme Tecnologia Ltda"),
+    ]);
 
-    // 3. Gerar PDF (zero-config ou com FontRegistry customizado)
     let pdf_bytes = quildoc::to_pdf_default(&doc)?;
     assert!(pdf_bytes.starts_with(b"%PDF-1.7"));
 

@@ -53,6 +53,41 @@ impl ImageFormat {
             Self::Svg => "svg",
         }
     }
+
+    /// Detects the [`ImageFormat`] automatically from magic bytes, falling back to
+    /// the file extension when `path` is provided.
+    pub fn detect(bytes: &[u8], path: Option<&std::path::Path>) -> Option<Self> {
+        if bytes.len() >= 8 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n" {
+            return Some(Self::Png);
+        }
+        if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
+            return Some(Self::Jpeg);
+        }
+        if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+            return Some(Self::WebP);
+        }
+        if let Ok(text) = std::str::from_utf8(bytes) {
+            let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+            if trimmed.starts_with("<svg")
+                || (trimmed.starts_with("<?xml") && trimmed.contains("<svg"))
+            {
+                return Some(Self::Svg);
+            }
+        }
+        if let Some(ext) = path
+            .and_then(std::path::Path::extension)
+            .and_then(|e| e.to_str())
+        {
+            match ext.to_ascii_lowercase().as_str() {
+                "png" => return Some(Self::Png),
+                "jpg" | "jpeg" => return Some(Self::Jpeg),
+                "webp" => return Some(Self::WebP),
+                "svg" => return Some(Self::Svg),
+                _ => {}
+            }
+        }
+        None
+    }
 }
 
 /// A raster image resource owned by a [`crate::Document`].

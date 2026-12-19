@@ -309,18 +309,20 @@ dependencies = [
 
 [[package]]
 name = "quildoc"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "quildoc-ir",
  "quildoc-layout",
  "quildoc-ooxml",
  "quildoc-pdf",
+ "serde",
+ "serde_json",
  "zip",
 ]
 
 [[package]]
 name = "quildoc-ir"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -328,7 +330,7 @@ dependencies = [
 
 [[package]]
 name = "quildoc-layout"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "quildoc-ir",
  "rustybuzz",
@@ -337,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "quildoc-ooxml"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "quick-xml",
  "quildoc-ir",
@@ -346,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "quildoc-pdf"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "flate2",
  "image-webp",

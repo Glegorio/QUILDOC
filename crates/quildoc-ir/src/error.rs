@@ -48,6 +48,14 @@ pub enum CoreError {
         /// Human-readable reason.
         reason: String,
     },
+    /// A color string could not be parsed as hex (`#RGB`, `#RRGGBB`, `#RRGGBBAA`) or CSS name.
+    InvalidColor(String),
+    /// An image could not be identified as a supported format (`PNG`, `JPEG`, `WebP`, or `SVG`).
+    UnsupportedImageFormat(String),
+    /// Template rendering data could not be converted into a [`crate::TemplateContext`].
+    TemplateData(String),
+    /// JSON serialization or deserialization failed.
+    Serialization(String),
     /// An underlying I/O error occurred.
     Io(std::io::Error),
 }
@@ -75,6 +83,16 @@ impl fmt::Display for CoreError {
             Self::InvalidDimension { location, reason } => {
                 write!(f, "invalid dimension at {location}: {reason}")
             }
+            Self::InvalidColor(raw) => write!(
+                f,
+                "invalid color '{raw}': expected hex (#RGB, #RRGGBB, #RRGGBBAA) or a CSS color name"
+            ),
+            Self::UnsupportedImageFormat(reason) => write!(
+                f,
+                "unsupported image format ({reason}); supported formats: PNG, JPEG, WebP, SVG"
+            ),
+            Self::TemplateData(reason) => write!(f, "invalid template data: {reason}"),
+            Self::Serialization(reason) => write!(f, "serialization error: {reason}"),
             Self::Io(err) => write!(f, "I/O error: {err}"),
         }
     }

@@ -83,11 +83,17 @@ impl Color {
         Self { r, g, b, a }
     }
 
-    /// Parses a 6-digit (`RRGGBB`) or 8-digit (`RRGGBBAA`) hexadecimal color string,
-    /// with or without a leading `#`.
+    /// Parses a 3-digit (`RGB`), 6-digit (`RRGGBB`), or 8-digit (`RRGGBBAA`)
+    /// hexadecimal color string, with or without a leading `#`.
     pub fn from_hex(hex: &str) -> Option<Self> {
-        let stripped = hex.strip_prefix('#').unwrap_or(hex);
+        let stripped = hex.trim().strip_prefix('#').unwrap_or(hex.trim());
         match stripped.len() {
+            3 => {
+                let r = u8::from_str_radix(&stripped[0..1], 16).ok()? * 17;
+                let g = u8::from_str_radix(&stripped[1..2], 16).ok()? * 17;
+                let b = u8::from_str_radix(&stripped[2..3], 16).ok()? * 17;
+                Some(Self::rgb(r, g, b))
+            }
             6 => {
                 let r = u8::from_str_radix(&stripped[0..2], 16).ok()?;
                 let g = u8::from_str_radix(&stripped[2..4], 16).ok()?;
@@ -103,6 +109,84 @@ impl Color {
             }
             _ => None,
         }
+    }
+
+    /// Parses a color from a hexadecimal string (`#RGB`, `#RRGGBB`, `#RRGGBBAA`)
+    /// or a common CSS color name (e.g. `"black"`, `"white"`, `"slate"`, `"purple"`).
+    pub fn parse(input: &str) -> Option<Self> {
+        let trimmed = input.trim();
+        if let Some(hex) = Self::from_hex(trimmed) {
+            return Some(hex);
+        }
+        match trimmed.to_ascii_lowercase().as_str() {
+            "black" => Some(Self::BLACK),
+            "white" => Some(Self::WHITE),
+            "red" => Some(Self::rgb(220, 38, 38)),
+            "green" => Some(Self::rgb(22, 163, 74)),
+            "blue" => Some(Self::rgb(37, 99, 235)),
+            "yellow" => Some(Self::rgb(234, 179, 8)),
+            "orange" => Some(Self::rgb(234, 88, 12)),
+            "purple" => Some(Self::rgb(124, 58, 237)),
+            "gray" | "grey" => Some(Self::rgb(107, 114, 128)),
+            "slate" => Some(Self::rgb(30, 41, 59)),
+            "navy" => Some(Self::rgb(15, 23, 42)),
+            "teal" => Some(Self::rgb(13, 148, 136)),
+            _ => None,
+        }
+    }
+}
+
+impl TryFrom<&str> for Color {
+    type Error = CoreError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        Self::parse(value).ok_or_else(|| CoreError::InvalidColor(value.to_owned()))
+    }
+}
+
+/// Ergonomic conversion into a [`Color`], allowing callers to pass `Color`,
+/// RGB/RGBA tuples `(r, g, b)`, or hex / CSS color strings (`"#7C3AED"`, `"slate"`).
+///
+/// Unrecognized color strings safely fall back to [`Color::BLACK`] without panicking.
+/// Use [`Color::parse`] or `Color::try_from` when strict validation is required.
+pub trait IntoColor {
+    /// Converts `self` into a [`Color`].
+    fn into_color(self) -> Color;
+}
+
+impl IntoColor for Color {
+    fn into_color(self) -> Color {
+        self
+    }
+}
+
+impl IntoColor for (u8, u8, u8) {
+    fn into_color(self) -> Color {
+        Color::rgb(self.0, self.1, self.2)
+    }
+}
+
+impl IntoColor for (u8, u8, u8, u8) {
+    fn into_color(self) -> Color {
+        Color::rgba(self.0, self.1, self.2, self.3)
+    }
+}
+
+impl IntoColor for &str {
+    fn into_color(self) -> Color {
+        Color::parse(self).unwrap_or(Color::BLACK)
+    }
+}
+
+impl IntoColor for String {
+    fn into_color(self) -> Color {
+        Color::parse(&self).unwrap_or(Color::BLACK)
+    }
+}
+
+impl IntoColor for &String {
+    fn into_color(self) -> Color {
+        Color::parse(self).unwrap_or(Color::BLACK)
     }
 }
 
@@ -159,8 +243,11 @@ pub struct Border {
 
 impl Border {
     /// Creates a new border with the given width and color.
-    pub const fn new(width: Pt, color: Color) -> Self {
-        Self { width, color }
+    pub fn new(width: impl Into<Pt>, color: impl IntoColor) -> Self {
+        Self {
+            width: width.into(),
+            color: color.into_color(),
+        }
     }
 }
 
@@ -298,10 +385,20 @@ impl TextStyle {
         self
     }
 
+    /// Short alias for [`TextStyle::with_font_family`].
+    pub fn font(self, family: impl Into<String>) -> Self {
+        self.with_font_family(family)
+    }
+
     /// Sets the font size in points.
-    pub const fn with_font_size(mut self, size: Pt) -> Self {
-        self.font_size = Some(size);
+    pub fn with_font_size(mut self, size: impl Into<Pt>) -> Self {
+        self.font_size = Some(size.into());
         self
+    }
+
+    /// Short alias for [`TextStyle::with_font_size`].
+    pub fn size(self, size: impl Into<Pt>) -> Self {
+        self.with_font_size(size)
     }
 
     /// Sets the bold flag.
@@ -322,10 +419,15 @@ impl TextStyle {
         self
     }
 
-    /// Sets the foreground text color.
-    pub const fn with_color(mut self, color: Color) -> Self {
-        self.color = Some(color);
+    /// Sets the foreground text color (accepts [`Color`], hex `"#7C3AED"`, or RGB tuple).
+    pub fn with_color(mut self, color: impl IntoColor) -> Self {
+        self.color = Some(color.into_color());
         self
+    }
+
+    /// Short alias for [`TextStyle::with_color`].
+    pub fn color(self, color: impl IntoColor) -> Self {
+        self.with_color(color)
     }
 }
 
@@ -379,14 +481,14 @@ impl ParagraphStyle {
     }
 
     /// Sets the space before the paragraph.
-    pub const fn with_space_before(mut self, space: Pt) -> Self {
-        self.space_before = Some(space);
+    pub fn with_space_before(mut self, space: impl Into<Pt>) -> Self {
+        self.space_before = Some(space.into());
         self
     }
 
     /// Sets the space after the paragraph.
-    pub const fn with_space_after(mut self, space: Pt) -> Self {
-        self.space_after = Some(space);
+    pub fn with_space_after(mut self, space: impl Into<Pt>) -> Self {
+        self.space_after = Some(space.into());
         self
     }
 }

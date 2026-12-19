@@ -1,5 +1,5 @@
-//! Exemplo básico do dialeto fluente do `quildoc`:
-//! criar um documento, substituir placeholders, validar e inspecionar com `summary()`.
+//! Exemplo básico do dialeto simplificado (`v0.4.0`) do `quildoc`:
+//! criar um documento com tabela estilizada, substituir placeholders e validar.
 
 use quildoc::prelude::*;
 
@@ -8,7 +8,7 @@ fn main() -> Result<(), CoreError> {
         .title("Proposta Comercial")
         .author("Equipe quildoc")
         .language("pt-BR")
-        .header_text("Confidencial — Proposta {{ANO}}")
+        .header("Confidencial — Proposta {{ANO}}")
         .heading("Proposta para {{CLIENTE}}")
         .rich_paragraph(|p| {
             p.text("Preparado especialmente para ")
@@ -18,17 +18,21 @@ fn main() -> Result<(), CoreError> {
                 .text(".")
         })
         .bullet_list(["Entrega imediata", "Suporte técnico dedicado"])
-        .table_with_header(
-            ["Item", "Valor"],
-            [["Licença Anual", "R$ 1.200,00"], ["Implantação", "Inclusa"]],
-        );
+        .table(|t| {
+            t.header(["Item", "Valor"])
+                .row(["Licença Anual", "R$ 1.200,00"])
+                .row(["Implantação", "Inclusa"])
+                .header_bg("#1E293B")
+                .striped("#F1F5F9")
+                .padding(6.0)
+        });
 
-    let substituicoes = doc.replace_text("{{CLIENTE}}", "Acme Tecnologia Ltda");
-    doc.replace_text("{{ANO}}", "2026");
+    let substituicoes =
+        doc.replace_all(&[("{{CLIENTE}}", "Acme Tecnologia Ltda"), ("{{ANO}}", "2026")]);
 
     doc.validate()?;
 
-    println!("Substituições de cliente: {substituicoes}\n");
+    println!("Substituições realizadas: {substituicoes}\n");
     println!("{}", doc.summary());
     Ok(())
 }

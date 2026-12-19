@@ -60,7 +60,7 @@ cargo add quildoc
 
 ```toml
 [dependencies]
-quildoc = "0.3"
+quildoc = "0.4"
 ```
 
 **Directly from GitHub:**
@@ -85,7 +85,7 @@ Default features: `["docx", "xlsx", "pdf"]`. Disable defaults to compile only th
 
 ```toml
 [dependencies]
-quildoc = { version = "0.3", default-features = false, features = ["docx", "pdf", "bundled-fonts"] }
+quildoc = { version = "0.4", default-features = false, features = ["docx", "pdf", "bundled-fonts"] }
 ```
 
 **MSRV:** Rust `1.85+` (Edition `2024`).
@@ -94,33 +94,46 @@ quildoc = { version = "0.3", default-features = false, features = ["docx", "pdf"
 
 ## Quick Start
 
+Designed around the **5-Minute Junior Rule** ([docs/dx-rules.md](docs/dx-rules.md)): zero ceremony for common tasks, full low-level control whenever you need it.
+
 ```rust
 use quildoc::prelude::*;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), QuildocError> {
     let mut doc = Document::a4()
         .title("Commercial Proposal")
-        .author("Engineering Team")
-        .header_text("Proposal {{YEAR}}")
-        .footer_text("Page {{PAGE}} of {{PAGES}}")
+        .watermark("DRAFT")
+        .header("Proposal {{YEAR}} · Page {{PAGE}} of {{PAGES}}")
+        .toc("Contents")
         .heading("Proposal for {{CLIENT}}")
-        .rich_paragraph(|p| {
-            p.text("Prepared for ")
-                .bold("{{CLIENT}}")
-                .text(" — ")
-                .link("https://example.org", "client portal")
+        .justified("Prepared for {{CLIENT}} in pure Rust with zero external binaries.")
+        .table(|t| {
+            t.header(["Service", "Qty", "Total"])
+                .row(["Annual License", "2", "$2,400.00"])
+                .row(["Onboarding", "1", "Included"])
+                .header_bg("#1E293B")
+                .striped("#F1F5F9")
+                .padding(6.0)
+        });
+
+    doc.replace_all(&[("{{CLIENT}}", "Acme Corp"), ("{{YEAR}}", "2026")]);
+    // With `feature = "serde"`, you can also call `doc.render(&my_struct)?`!
+
+    // One verb saves to PDF, DOCX, HTML, Markdown, or JSON based on extension
+    quildoc::save(&doc, "proposal.pdf")?;
+    quildoc::save(&doc, "proposal.docx")?;
+    quildoc::save(&doc, "proposal.html")?;
+    quildoc::save(&doc, "proposal.md")?;
+
+    // Multi-sheet XLSX spreadsheets with the same fluent style
+    Workbook::new()
+        .sheet("Sales", |s| {
+            s.freeze_header(true)
+                .header(["Product", "Qty", "Total"])
+                .row(("Annual License", 2, formula_cached("=B2*1200", 2400.0)))
         })
-        .bullet_list(["Immediate delivery", "Pure Rust runtime"])
-        .table_with_header(["Item", "Price"], [["Annual License", "$1,200.00"]]);
+        .save("sales.xlsx")?;
 
-    // Replaces placeholders even when split across multiple TextRuns
-    doc.replace_text("{{CLIENT}}", "Acme Corp");
-    doc.replace_text("{{YEAR}}", "2026");
-
-    quildoc::write_docx(&doc, "proposal.docx")?;
-    quildoc::write_pdf_default(&doc, "proposal.pdf")?;
-
-    println!("{}", doc.summary());
     Ok(())
 }
 ```

@@ -360,6 +360,26 @@ impl Workbook {
     pub fn sheets(&self) -> &[SheetBuilder] {
         &self.sheets
     }
+
+    /// Validates and saves this workbook directly to an `.xlsx` file on disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::InvalidPackage`] if the workbook has no sheets or invalid
+    /// sheet names, or [`OoxmlError::Io`] / [`OoxmlError::Zip`] on write failure.
+    pub fn save(&self, path: impl AsRef<Path>) -> Result<(), OoxmlError> {
+        XlsxWriter::save(self, path)
+    }
+
+    /// Validates and serializes this workbook to `.xlsx` bytes in memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OoxmlError::InvalidPackage`] if the workbook is invalid, or
+    /// [`OoxmlError::Zip`] on archive serialization failure.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, OoxmlError> {
+        XlsxWriter::write_to_bytes(self)
+    }
 }
 
 /// Serializer that writes a [`Workbook`] into a valid OOXML `.xlsx` package.

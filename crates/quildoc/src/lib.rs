@@ -1,20 +1,30 @@
-//! `quildoc` — Modular Rust library for reading, manipulating, creating, and
-//! converting office documents (DOCX, XLSX, PDF).
+//! `quildoc` — Modular, pure-Rust library for reading, creating, templating,
+//! and converting office documents (DOCX, XLSX, PDF, HTML, Markdown).
 //!
-//! Designed to be **easy to understand, easy to write, and easy to debug**:
+//! Designed around the **5-Minute Junior Rule** (`docs/dx-rules.md`):
+//! **easy to understand, easy to write, easy to debug.**
 //!
 //! ```rust
 //! use quildoc::prelude::*;
 //!
 //! let mut doc = Document::a4()
 //!     .title("Proposta Comercial")
+//!     .watermark("RASCUNHO")
 //!     .heading("Olá, {{CLIENTE}}")
-//!     .paragraph("Documento criado em poucas linhas com quildoc.");
+//!     .table(|t| {
+//!         t.header(["Serviço", "Valor"])
+//!          .row(["Licença Pro", "R$ 2.400"])
+//!          .header_bg("#1E293B")
+//!          .striped("#F1F5F9")
+//!     });
 //!
 //! doc.replace_text("{{CLIENTE}}", "Acme Ltda");
 //! doc.validate().expect("documento válido");
 //! ```
 
+pub mod error;
+
+pub use error::QuildocError;
 pub use quildoc_ir as core;
 
 #[cfg(any(feature = "docx", feature = "xlsx"))]
@@ -25,6 +35,181 @@ pub use quildoc_layout as layout;
 
 #[cfg(feature = "pdf")]
 pub use quildoc_pdf as pdf;
+
+/// Opens a [`quildoc_ir::Document`] from disk, automatically detecting the format
+/// by file extension (`.docx`, `.json`).
+///
+/// # Errors
+///
+/// Returns [`QuildocError::UnsupportedExtension`] for unrecognized extensions,
+/// [`QuildocError::FeatureDisabled`] if the required Cargo feature (`docx` or `serde`)
+/// is disabled, or the underlying parse / I/O error.
+pub fn open(path: impl AsRef<std::path::Path>) -> Result<quildoc_ir::Document, QuildocError> {
+    let path_ref = path.as_ref();
+    let ext = path_ref
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+
+    match ext.as_str() {
+        "docx" => {
+            #[cfg(feature = "docx")]
+            {
+                Ok(read_docx(path_ref)?)
+            }
+            #[cfg(not(feature = "docx"))]
+            {
+                Err(QuildocError::FeatureDisabled {
+                    feature: "docx",
+                    context: path_ref.display().to_string(),
+                })
+            }
+        }
+        "json" => {
+            #[cfg(feature = "serde")]
+            {
+                let text =
+                    std::fs::read_to_string(path_ref).map_err(|source| QuildocError::Io {
+                        path: path_ref.display().to_string(),
+                        source,
+                    })?;
+                Ok(quildoc_ir::Document::from_json(&text)?)
+            }
+            #[cfg(not(feature = "serde"))]
+            {
+                Err(QuildocError::FeatureDisabled {
+                    feature: "serde",
+                    context: path_ref.display().to_string(),
+                })
+            }
+        }
+        _ => Err(QuildocError::UnsupportedExtension {
+            path: path_ref.display().to_string(),
+            extension: ext,
+            hint:
+                "supported extensions for open(): .docx, .json (for spreadsheets use open_xlsx())"
+                    .to_owned(),
+        }),
+    }
+}
+
+/// Saves a [`quildoc_ir::Document`] to disk, automatically selecting the output format
+/// from the file extension (`.pdf`, `.docx`, `.html`, `.md`, `.json`).
+///
+/// When saving `.pdf` and the `bundled-fonts` feature is enabled, bundled OFL Unicode
+/// fonts (`Lato`) with automatic TrueType subsetting are used automatically.
+///
+/// # Errors
+///
+/// Returns [`QuildocError::UnsupportedExtension`] for unrecognized extensions,
+/// [`QuildocError::FeatureDisabled`] if the required Cargo feature is disabled,
+/// or the underlying validation, serialization, or I/O error.
+pub fn save(
+    document: &quildoc_ir::Document,
+    path: impl AsRef<std::path::Path>,
+) -> Result<(), QuildocError> {
+    let path_ref = path.as_ref();
+    let ext = path_ref
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+
+    match ext.as_str() {
+        "pdf" => {
+            #[cfg(feature = "bundled-fonts")]
+            {
+                write_pdf_bundled(document, path_ref)?;
+                Ok(())
+            }
+            #[cfg(all(feature = "pdf", not(feature = "bundled-fonts")))]
+            {
+                write_pdf_default(document, path_ref)?;
+                Ok(())
+            }
+            #[cfg(not(feature = "pdf"))]
+            {
+                let _ = document;
+                Err(QuildocError::FeatureDisabled {
+                    feature: "pdf",
+                    context: path_ref.display().to_string(),
+                })
+            }
+        }
+        "docx" => {
+            #[cfg(feature = "docx")]
+            {
+                write_docx(document, path_ref)?;
+                Ok(())
+            }
+            #[cfg(not(feature = "docx"))]
+            {
+                let _ = document;
+                Err(QuildocError::FeatureDisabled {
+                    feature: "docx",
+                    context: path_ref.display().to_string(),
+                })
+            }
+        }
+        "html" | "htm" => {
+            document.validate()?;
+            std::fs::write(path_ref, to_html(document)).map_err(|source| QuildocError::Io {
+                path: path_ref.display().to_string(),
+                source,
+            })?;
+            Ok(())
+        }
+        "md" | "markdown" => {
+            document.validate()?;
+            std::fs::write(path_ref, to_markdown(document)).map_err(|source| QuildocError::Io {
+                path: path_ref.display().to_string(),
+                source,
+            })?;
+            Ok(())
+        }
+        "json" => {
+            #[cfg(feature = "serde")]
+            {
+                document.validate()?;
+                let json = document.to_json()?;
+                std::fs::write(path_ref, json).map_err(|source| QuildocError::Io {
+                    path: path_ref.display().to_string(),
+                    source,
+                })?;
+                Ok(())
+            }
+            #[cfg(not(feature = "serde"))]
+            {
+                let _ = document;
+                Err(QuildocError::FeatureDisabled {
+                    feature: "serde",
+                    context: path_ref.display().to_string(),
+                })
+            }
+        }
+        _ => Err(QuildocError::UnsupportedExtension {
+            path: path_ref.display().to_string(),
+            extension: ext,
+            hint: "supported extensions for save(): .pdf, .docx, .html, .md, .json".to_owned(),
+        }),
+    }
+}
+
+/// Shorthand helper to create a spreadsheet formula cell (`"=SUM(B2:B10)"` or `"SUM(B2:B10)"`).
+#[cfg(feature = "xlsx")]
+pub fn formula(expr: impl Into<String>) -> quildoc_ooxml::CellInput {
+    quildoc_ooxml::CellInput::formula(expr)
+}
+
+/// Shorthand helper to create a spreadsheet formula cell with a pre-computed cached value.
+#[cfg(feature = "xlsx")]
+pub fn formula_cached(
+    expr: impl Into<String>,
+    cached: impl Into<quildoc_ooxml::CellInput>,
+) -> quildoc_ooxml::CellInput {
+    quildoc_ooxml::CellInput::formula_with_cached(expr, cached)
+}
 
 /// Reads a `.docx` file from disk into a [`quildoc_ir::Document`].
 ///
@@ -241,15 +426,16 @@ pub fn write_pdf_bundled(
 
 /// Commonly used types for building, reading, writing, laying out, and exporting documents.
 pub mod prelude {
+    pub use crate::QuildocError;
     pub use quildoc_ir::{
         Alignment, Block, Border, Borders, Color, CoreError, Diagnostic, DiagnosticCode,
         DiagnosticLevel, Diagnostics, Document, DocumentReader, DocumentWriter, HeaderFooter,
-        ImageBlock, ImageFormat, ImageResource, Inline, InlineImage, LineBreak, Link, List,
-        ListItem, ListKind, Margins, Metadata, Orientation, PageSetup, Paragraph, ParagraphStyle,
-        Pt, ReadOutput, ResolvedParagraphStyle, ResolvedTextStyle, ResourceId, Resources, Section,
-        Style, StyleId, Stylesheet, Table, TableCell, TableOfContents, TableRow, TableStyle,
-        TemplateContext, TemplateEngine, TemplateReport, TextRun, TextStyle, UnderlineStyle,
-        VerticalAlignment, Watermark,
+        ImageBlock, ImageFormat, ImageResource, Inline, InlineImage, IntoColor, LineBreak, Link,
+        List, ListItem, ListKind, Margins, Metadata, Orientation, PageSetup, Paragraph,
+        ParagraphStyle, Pt, ReadOutput, ResolvedParagraphStyle, ResolvedTextStyle, ResourceId,
+        Resources, RowBuilder, Section, Style, StyleId, Stylesheet, Table, TableBuilder, TableCell,
+        TableOfContents, TableRow, TableStyle, TemplateContext, TemplateEngine, TemplateReport,
+        TextRun, TextStyle, UnderlineStyle, VerticalAlignment, Watermark,
     };
 
     #[cfg(any(feature = "docx", feature = "xlsx"))]
@@ -257,6 +443,9 @@ pub mod prelude {
 
     #[cfg(feature = "docx")]
     pub use quildoc_ooxml::{DocxReader, DocxWriter};
+
+    #[cfg(feature = "xlsx")]
+    pub use crate::{formula, formula_cached};
 
     #[cfg(feature = "xlsx")]
     pub use quildoc_ooxml::{

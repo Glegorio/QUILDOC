@@ -165,3 +165,27 @@ impl Mul<f32> for Pt {
         Self(self.0 * rhs)
     }
 }
+
+impl From<f32> for Pt {
+    fn from(value: f32) -> Self {
+        Self(value)
+    }
+}
+
+impl From<u16> for Pt {
+    fn from(value: u16) -> Self {
+        Self(f32::from(value))
+    }
+}
+
+impl From<i16> for Pt {
+    fn from(value: i16) -> Self {
+        Self(f32::from(value))
+    }
+}
+
+impl From<u8> for Pt {
+    fn from(value: u8) -> Self {
+        Self(f32::from(value))
+    }
+}

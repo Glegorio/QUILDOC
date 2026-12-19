@@ -10,7 +10,6 @@ const PURPLE_DEEP: &str = "\x1b[38;2;124;58;237m"; // #7C3AED
 const PURPLE_DARK: &str = "\x1b[38;2;109;40;217m"; // #6D28D9
 const WHITE_BOLD: &str = "\x1b[1;38;2;250;245;255m"; // #FAF5FF
 const DIM: &str = "\x1b[38;2;161;161;170m";
-#[cfg(feature = "docx")]
 const GREEN: &str = "\x1b[38;2;134;239;172m";
 const RED: &str = "\x1b[38;2;252;165;165m";
 const RESET: &str = "\x1b[0m";
@@ -106,6 +105,14 @@ fn print_help() {
     );
     println!(
         "    {}  {}",
+        paint(WHITE_BOLD, "convert <entrada> <saida>                "),
+        paint(
+            DIM,
+            "Converte .docx/.json para .pdf, .docx, .html, .md ou .json"
+        )
+    );
+    println!(
+        "    {}  {}",
         paint(WHITE_BOLD, "to-pdf  <entrada.docx> <saida.pdf>       "),
         paint(DIM, "Converte um arquivo .docx para .pdf")
     );
@@ -152,6 +159,10 @@ fn print_version() {
     features.push("xlsx");
     #[cfg(feature = "pdf")]
     features.push("pdf");
+    #[cfg(feature = "bundled-fonts")]
+    features.push("bundled-fonts");
+    #[cfg(feature = "serde")]
+    features.push("serde");
 
     println!(
         "  {} v{}",
@@ -183,6 +194,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "inspect" => run_inspect(&args[1..]),
+        "convert" => run_convert(&args[1..]),
         "to-pdf" => run_to_pdf(&args[1..]),
         "replace" => run_replace(&args[1..]),
         "sheets" => run_sheets(&args[1..]),
@@ -191,6 +203,41 @@ fn main() -> ExitCode {
                 "{} Comando desconhecido: '{other}'. Use `quildoc help`.",
                 paint(RED, "Erro:")
             );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_convert(args: &[String]) -> ExitCode {
+    if args.len() < 2 {
+        eprintln!(
+            "{} Informe entrada e saída: `quildoc convert <entrada.docx|json> <saida.pdf|docx|html|md|json>`",
+            paint(RED, "Uso:")
+        );
+        return ExitCode::FAILURE;
+    }
+    let (input, output_path) = (&args[0], &args[1]);
+
+    let doc = match quildoc::open(input) {
+        Ok(d) => d,
+        Err(err) => {
+            eprintln!("{} {err}", paint(RED, "Erro ao abrir:"));
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match quildoc::save(&doc, output_path) {
+        Ok(()) => {
+            println!(
+                "{} '{}' → '{}'",
+                paint(GREEN, "Convertido com sucesso:"),
+                input,
+                output_path
+            );
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("{} {err}", paint(RED, "Erro ao salvar:"));
             ExitCode::FAILURE
         }
     }
