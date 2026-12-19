@@ -212,7 +212,7 @@ fn process_blocks(blocks: &mut Vec<Block>, ctx: &TemplateContext, report: &mut T
                     process_blocks(&mut item.blocks, ctx, report);
                 }
             }
-            Block::Image(_) | Block::PageBreak => {}
+            Block::Image(_) | Block::TableOfContents(_) | Block::PageBreak => {}
         }
     }
 }
@@ -556,7 +556,7 @@ fn replace_in_block_slice(blocks: &mut [Block], pattern: &str, replacement: &str
                     count += replace_in_block_slice(&mut item.blocks, pattern, replacement);
                 }
             }
-            Block::Image(_) | Block::PageBreak => {}
+            Block::Image(_) | Block::TableOfContents(_) | Block::PageBreak => {}
         }
     }
     count

@@ -15,6 +15,7 @@ default = ["docx", "xlsx", "pdf"]
 docx = ["dep:quildoc-ooxml", "quildoc-ooxml/docx"]
 xlsx = ["dep:quildoc-ooxml", "quildoc-ooxml/xlsx"]
 pdf = ["dep:quildoc-layout", "dep:quildoc-pdf"]
+bundled-fonts = ["pdf", "quildoc-layout/bundled-fonts"]
 serde = ["quildoc-ir/serde"]
 
 [dependencies]

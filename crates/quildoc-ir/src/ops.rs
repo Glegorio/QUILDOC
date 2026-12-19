@@ -129,6 +129,34 @@ impl Document {
             }
         }
 
+        // 1b. Validate optional watermark settings.
+        if let Some(wm) = &self.watermark {
+            if !wm.font_size.is_positive() {
+                errors.push(CoreError::InvalidDimension {
+                    location: "document.watermark".to_owned(),
+                    reason: format!(
+                        "watermark font_size must be positive (got {})",
+                        wm.font_size
+                    ),
+                });
+            }
+            if !wm.opacity.is_finite() || !(0.0..=1.0).contains(&wm.opacity) {
+                errors.push(CoreError::InvalidDimension {
+                    location: "document.watermark".to_owned(),
+                    reason: format!(
+                        "watermark opacity must be in 0.0..=1.0 (got {})",
+                        wm.opacity
+                    ),
+                });
+            }
+            if !wm.angle_deg.is_finite() {
+                errors.push(CoreError::InvalidDimension {
+                    location: "document.watermark".to_owned(),
+                    reason: format!("watermark angle_deg must be finite (got {})", wm.angle_deg),
+                });
+            }
+        }
+
         // 2. Validate sections, page setups, headers, footers, and blocks.
         for (sec_idx, section) in self.sections.iter().enumerate() {
             let ps = &section.page_setup;
@@ -266,7 +294,7 @@ fn replace_in_blocks(blocks: &mut [Block], pattern: &str, replacement: &str) -> 
                     count += replace_in_blocks(&mut item.blocks, pattern, replacement);
                 }
             }
-            Block::Image(_) | Block::PageBreak => {}
+            Block::Image(_) | Block::TableOfContents(_) | Block::PageBreak => {}
         }
     }
     count
@@ -400,7 +428,7 @@ fn collect_matching_paragraphs<'a, F>(
                     collect_matching_paragraphs(&item.blocks, predicate, out);
                 }
             }
-            Block::Image(_) | Block::PageBreak => {}
+            Block::Image(_) | Block::TableOfContents(_) | Block::PageBreak => {}
         }
     }
 }
@@ -421,7 +449,7 @@ fn collect_plain_text(blocks: &[Block], out: &mut Vec<String>) {
                     collect_plain_text(&item.blocks, out);
                 }
             }
-            Block::Image(_) | Block::PageBreak => {}
+            Block::Image(_) | Block::TableOfContents(_) | Block::PageBreak => {}
         }
     }
 }
@@ -653,7 +681,7 @@ fn validate_blocks(
                 validate_optional_positive(img.width, "width", &loc, errors);
                 validate_optional_positive(img.height, "height", &loc, errors);
             }
-            Block::PageBreak => {}
+            Block::TableOfContents(_) | Block::PageBreak => {}
         }
     }
 }

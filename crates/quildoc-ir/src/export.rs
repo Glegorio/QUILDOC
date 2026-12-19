@@ -194,6 +194,9 @@ fn render_md_blocks(blocks: &[Block], stylesheet: &Stylesheet, out: &mut String)
                 let alt = img.alt_text.as_deref().unwrap_or("image");
                 let _ = writeln!(out, "![{}](resource:{})\n", escape_md(alt), img.resource_id);
             }
+            Block::TableOfContents(toc) => {
+                let _ = writeln!(out, "## {}\n", toc.title);
+            }
             Block::PageBreak => {
                 out.push_str("---\n\n");
             }
@@ -381,6 +384,13 @@ fn render_html_blocks(
                     out,
                 );
                 out.push_str("</figure>\n");
+            }
+            Block::TableOfContents(toc) => {
+                let _ = writeln!(
+                    out,
+                    "<nav class=\"quildoc-toc\"><h2>{}</h2></nav>",
+                    escape_html(&toc.title)
+                );
             }
             Block::PageBreak => {
                 out.push_str("<hr class=\"quildoc-page-break\">\n");

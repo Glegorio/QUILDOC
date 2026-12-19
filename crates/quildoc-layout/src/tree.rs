@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use quildoc_ir::{Border, Color, Diagnostics, Pt, ResourceId, UnderlineStyle};
 
-use crate::font::FontId;
+use crate::font::{FontId, ShapedGlyph};
 
 /// Complete paginated layout result produced from an `quildoc_ir::Document`.
 #[derive(Debug, Clone, PartialEq)]
@@ -71,6 +71,8 @@ pub enum LayoutItem {
     Image(PositionedImage),
     /// An interactive hyperlink bounding box.
     Link(PositionedLink),
+    /// A rotated translucent watermark rendered behind page content.
+    Watermark(PositionedWatermark),
 }
 
 /// A single positioned text run.
@@ -96,6 +98,31 @@ pub struct PositionedText {
     pub color: Color,
     /// Underline style.
     pub underline: UnderlineStyle,
+    /// Optional shaped glyph sequence produced by `rustybuzz` for loaded TrueType fonts.
+    pub shaped_glyphs: Vec<ShapedGlyph>,
+}
+
+/// A positioned diagonal translucent watermark.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PositionedWatermark {
+    /// Watermark text.
+    pub text: String,
+    /// Center X coordinate on the page in points.
+    pub x: Pt,
+    /// Center Y coordinate on the page in points.
+    pub y: Pt,
+    /// Measured text advance width in points.
+    pub width: Pt,
+    /// Resolved font identifier.
+    pub font_id: FontId,
+    /// Font size in points.
+    pub font_size: Pt,
+    /// Foreground color.
+    pub color: Color,
+    /// Opacity (`0.0..=1.0`).
+    pub opacity: f32,
+    /// Counter-clockwise rotation angle in degrees.
+    pub angle_deg: f32,
 }
 
 /// A positioned rectangle primitive.

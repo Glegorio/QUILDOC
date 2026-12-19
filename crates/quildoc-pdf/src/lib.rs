@@ -8,6 +8,7 @@
 pub mod error;
 mod image;
 pub mod renderer;
+mod svg;
 
 pub use error::PdfError;
 pub use quildoc_ir;

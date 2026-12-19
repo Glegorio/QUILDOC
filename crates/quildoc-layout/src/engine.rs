@@ -2,16 +2,24 @@
 
 use quildoc_ir::{
     Alignment, Block, Border, Borders, Color, Diagnostics, Document, HeaderFooter, ImageBlock,
-    Inline, List, ListKind, PageSetup, Paragraph, Pt, ResolvedParagraphStyle, ResolvedTextStyle,
-    Section, Table, TableRow, UnderlineStyle, VerticalAlignment,
+    ImageFormat, Inline, List, ListKind, PageSetup, Paragraph, Pt, ResolvedParagraphStyle,
+    ResolvedTextStyle, ResourceId, Section, Table, TableOfContents, TableRow, TextStyle,
+    UnderlineStyle, VerticalAlignment,
 };
 
 use crate::error::LayoutError;
 use crate::font::{FontId, FontRegistry};
 use crate::tree::{
     LayoutItem, LayoutPage, LayoutTree, PositionedImage, PositionedLine, PositionedLink,
-    PositionedRect, PositionedText,
+    PositionedRect, PositionedText, PositionedWatermark,
 };
+
+#[derive(Debug, Clone)]
+struct TocEntry {
+    title: String,
+    level: u8,
+    page_number: u32,
+}
 
 /// Format-independent document layout and pagination engine.
 pub struct LayoutEngine<'a> {
@@ -34,9 +42,34 @@ impl<'a> LayoutEngine<'a> {
     pub fn layout(&self, document: &Document) -> Result<LayoutTree, LayoutError> {
         document.validate()?;
 
+        let has_toc = document.sections.iter().any(|s| {
+            s.blocks
+                .iter()
+                .any(|b| matches!(b, Block::TableOfContents(_)))
+        });
+
+        if has_toc {
+            // Pass 1: collect real heading page numbers.
+            let (_, recorded_headings) = self.layout_pass(document, &[])?;
+            // Pass 2: render final layout with populated TOC page numbers.
+            let (tree, _) = self.layout_pass(document, &recorded_headings)?;
+            Ok(tree)
+        } else {
+            let (tree, _) = self.layout_pass(document, &[])?;
+            Ok(tree)
+        }
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn layout_pass(
+        &self,
+        document: &Document,
+        toc_entries: &[TocEntry],
+    ) -> Result<(LayoutTree, Vec<TocEntry>), LayoutError> {
         let mut diagnostics = Diagnostics::new();
         let mut pages: Vec<LayoutPage> = Vec::new();
-        let mut page_sections: Vec<usize> = Vec::new();
+        let mut page_sections: Vec<(usize, usize)> = Vec::new();
+        let mut recorded_headings: Vec<TocEntry> = Vec::new();
 
         if document.sections.is_empty() {
             let ps = PageSetup::a4();
@@ -47,30 +80,70 @@ impl<'a> LayoutEngine<'a> {
                 height: ps.height,
                 items: Vec::new(),
             });
-            return Ok(LayoutTree { pages, diagnostics });
+            return Ok((LayoutTree { pages, diagnostics }, recorded_headings));
         }
 
         for (sec_idx, section) in document.sections.iter().enumerate() {
             let start_page = pages.len();
-            self.layout_section(document, section, &mut pages, &mut diagnostics)?;
-            for _ in start_page..pages.len() {
-                page_sections.push(sec_idx);
+            self.layout_section(
+                document,
+                section,
+                toc_entries,
+                &mut recorded_headings,
+                &mut pages,
+                &mut diagnostics,
+            )?;
+            for (local_idx, _) in (start_page..pages.len()).enumerate() {
+                page_sections.push((sec_idx, local_idx));
             }
         }
 
-        // Assign final 1-based page numbers, total_pages, and render headers/footers.
+        // Assign final 1-based page numbers, total_pages, watermarks, and headers/footers.
         let total = u32::try_from(pages.len()).unwrap_or(u32::MAX);
         for (idx, page) in pages.iter_mut().enumerate() {
             let number = u32::try_from(idx + 1).unwrap_or(u32::MAX);
             page.number = number;
             page.total_pages = total;
 
-            if let Some(&sec_idx) = page_sections.get(idx) {
+            // Render optional translucent diagonal watermark behind page content.
+            if let Some(wm) = &document.watermark
+                && !wm.text.is_empty()
+            {
+                let font_id = self
+                    .fonts
+                    .resolve("sans-serif", true, false, &mut diagnostics);
+                let width = self.fonts.measure_text(font_id, wm.font_size, &wm.text);
+                page.items.insert(
+                    0,
+                    LayoutItem::Watermark(PositionedWatermark {
+                        text: wm.text.clone(),
+                        x: Pt::new(page.width.get() / 2.0),
+                        y: Pt::new(page.height.get() / 2.0),
+                        width,
+                        font_id,
+                        font_size: wm.font_size,
+                        color: wm.color,
+                        opacity: wm.opacity,
+                        angle_deg: wm.angle_deg,
+                    }),
+                );
+            }
+
+            if let Some(&(sec_idx, local_idx)) = page_sections.get(idx) {
                 let section = &document.sections[sec_idx];
-                if let Some(header) = &section.header {
+                let (header, footer) = if section.different_first_page && local_idx == 0 {
+                    (
+                        section.first_page_header.as_ref(),
+                        section.first_page_footer.as_ref(),
+                    )
+                } else {
+                    (section.header.as_ref(), section.footer.as_ref())
+                };
+
+                if let Some(hdr) = header {
                     self.render_header_footer(
                         document,
-                        header,
+                        hdr,
                         section.page_setup,
                         true,
                         number,
@@ -79,10 +152,10 @@ impl<'a> LayoutEngine<'a> {
                         &mut diagnostics,
                     )?;
                 }
-                if let Some(footer) = &section.footer {
+                if let Some(ftr) = footer {
                     self.render_header_footer(
                         document,
-                        footer,
+                        ftr,
                         section.page_setup,
                         false,
                         number,
@@ -94,13 +167,15 @@ impl<'a> LayoutEngine<'a> {
             }
         }
 
-        Ok(LayoutTree { pages, diagnostics })
+        Ok((LayoutTree { pages, diagnostics }, recorded_headings))
     }
 
     fn layout_section(
         &self,
         doc: &Document,
         section: &Section,
+        toc_entries: &[TocEntry],
+        recorded_headings: &mut Vec<TocEntry>,
         pages: &mut Vec<LayoutPage>,
         diagnostics: &mut Diagnostics,
     ) -> Result<(), LayoutError> {
@@ -119,6 +194,7 @@ impl<'a> LayoutEngine<'a> {
                     cursor_y = ps.margins.top;
                 }
                 Block::Paragraph(para) => {
+                    let heading_level = detect_heading_level(para, &doc.stylesheet);
                     self.layout_paragraph(
                         doc,
                         para,
@@ -130,6 +206,17 @@ impl<'a> LayoutEngine<'a> {
                         pages,
                         diagnostics,
                     )?;
+                    if let Some(level) = heading_level {
+                        let page_num = u32::try_from(pages.len()).unwrap_or(u32::MAX);
+                        let title = para.plain_text().trim().to_owned();
+                        if !title.is_empty() {
+                            recorded_headings.push(TocEntry {
+                                title,
+                                level,
+                                page_number: page_num,
+                            });
+                        }
+                    }
                 }
                 Block::List(list) => {
                     self.layout_list(
@@ -159,6 +246,7 @@ impl<'a> LayoutEngine<'a> {
                 }
                 Block::Image(img) => {
                     self.layout_image_block(
+                        doc,
                         img,
                         content_x,
                         content_w,
@@ -168,9 +256,121 @@ impl<'a> LayoutEngine<'a> {
                         pages,
                     );
                 }
+                Block::TableOfContents(toc) => {
+                    self.layout_toc(
+                        doc,
+                        toc,
+                        toc_entries,
+                        content_x,
+                        content_w,
+                        ps,
+                        bottom_limit,
+                        &mut cursor_y,
+                        pages,
+                        diagnostics,
+                    )?;
+                }
             }
         }
 
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn layout_toc(
+        &self,
+        doc: &Document,
+        toc: &TableOfContents,
+        entries: &[TocEntry],
+        origin_x: Pt,
+        avail_w: Pt,
+        ps: PageSetup,
+        bottom_limit: Pt,
+        cursor_y: &mut Pt,
+        pages: &mut Vec<LayoutPage>,
+        diagnostics: &mut Diagnostics,
+    ) -> Result<(), LayoutError> {
+        let title_para = Paragraph::new()
+            .with_style(
+                quildoc_ir::ParagraphStyle::new()
+                    .with_space_before(Pt::new(8.0))
+                    .with_space_after(Pt::new(6.0)),
+            )
+            .with_run(
+                quildoc_ir::TextRun::new(&toc.title)
+                    .with_style(TextStyle::bold().with_font_size(Pt::new(14.0))),
+            );
+        self.layout_paragraph(
+            doc,
+            &title_para,
+            origin_x,
+            avail_w,
+            ps,
+            bottom_limit,
+            cursor_y,
+            pages,
+            diagnostics,
+        )?;
+
+        let font_id = self.fonts.resolve("sans-serif", false, false, diagnostics);
+        let font_size = Pt::new(10.5);
+        let metrics = self.fonts.metrics(font_id, font_size);
+        let line_h = Pt::new(font_size.get() * 1.45);
+
+        for entry in entries.iter().filter(|e| e.level <= toc.max_level) {
+            if cursor_y.get() + line_h.get() > bottom_limit.get()
+                && cursor_y.get() > ps.margins.top.get()
+            {
+                pages.push(new_page(ps));
+                *cursor_y = ps.margins.top;
+            }
+            let indent = Pt::new(f32::from(entry.level.saturating_sub(1)) * 14.0);
+            let title_x = origin_x + indent;
+            let page_str = entry.page_number.to_string();
+            let title_w = self.fonts.measure_text(font_id, font_size, &entry.title);
+            let page_w = self.fonts.measure_text(font_id, font_size, &page_str);
+            let page_x = origin_x + Pt::new((avail_w.get() - page_w.get()).max(0.0));
+
+            let title_glyphs = self
+                .fonts
+                .shape_text(font_id, font_size, &entry.title)
+                .unwrap_or_default();
+            let page_glyphs = self
+                .fonts
+                .shape_text(font_id, font_size, &page_str)
+                .unwrap_or_default();
+
+            if let Some(page) = pages.last_mut() {
+                page.items.push(LayoutItem::Text(PositionedText {
+                    x: title_x,
+                    y: *cursor_y,
+                    baseline_offset: metrics.ascent,
+                    width: title_w,
+                    height: line_h,
+                    text: entry.title.clone(),
+                    font_id,
+                    font_size,
+                    color: Color::BLACK,
+                    underline: UnderlineStyle::None,
+                    shaped_glyphs: title_glyphs,
+                }));
+                page.items.push(LayoutItem::Text(PositionedText {
+                    x: page_x,
+                    y: *cursor_y,
+                    baseline_offset: metrics.ascent,
+                    width: page_w,
+                    height: line_h,
+                    text: page_str,
+                    font_id,
+                    font_size,
+                    color: Color::rgb(90, 90, 90),
+                    underline: UnderlineStyle::None,
+                    shaped_glyphs: page_glyphs,
+                }));
+            }
+            *cursor_y += line_h;
+        }
+        *cursor_y += Pt::new(8.0);
         Ok(())
     }
 
@@ -204,8 +404,18 @@ impl<'a> LayoutEngine<'a> {
                     .stylesheet
                     .resolve_paragraph_style(replaced.style_id.as_ref(), &replaced.style)?;
                 let lines = self.wrap_paragraph(doc, &replaced, &p_style, w, diagnostics)?;
-                for line in lines {
-                    emit_line(&line, x, y, w, p_style.alignment, out_items);
+                let line_count = lines.len();
+                for (l_idx, line) in lines.iter().enumerate() {
+                    emit_line(
+                        self.fonts,
+                        line,
+                        x,
+                        y,
+                        w,
+                        p_style.alignment,
+                        l_idx + 1 == line_count,
+                        out_items,
+                    );
                     y += line.height;
                 }
             }
@@ -249,6 +459,7 @@ impl<'a> LayoutEngine<'a> {
             *cursor_y = ps.margins.top;
         }
 
+        let line_count = lines.len();
         for (line_idx, line) in lines.iter().enumerate() {
             if cursor_y.get() + line.height.get() > bottom_limit.get()
                 && cursor_y.get() > ps.margins.top.get()
@@ -265,11 +476,13 @@ impl<'a> LayoutEngine<'a> {
             let line_w = Pt::new((effective_w.get() - indent.get()).max(10.0));
             if let Some(page) = pages.last_mut() {
                 emit_line(
+                    self.fonts,
                     line,
                     line_x,
                     *cursor_y,
                     line_w,
                     p_style.alignment,
+                    line_idx + 1 == line_count,
                     &mut page.items,
                 );
             }
@@ -335,6 +548,7 @@ impl<'a> LayoutEngine<'a> {
     #[allow(clippy::too_many_arguments)]
     fn layout_image_block(
         &self,
+        doc: &Document,
         img: &ImageBlock,
         origin_x: Pt,
         avail_w: Pt,
@@ -344,9 +558,14 @@ impl<'a> LayoutEngine<'a> {
         pages: &mut Vec<LayoutPage>,
     ) {
         let _ = self;
-        let width = img.width.unwrap_or(Pt::new(120.0));
-        let height = img.height.unwrap_or(Pt::new(80.0));
-        let clamped_w = Pt::new(width.get().min(avail_w.get()));
+        let (raw_w, raw_h) =
+            resolve_image_dimensions(doc, img.resource_id, img.width, img.height, 120.0, 80.0);
+        let (clamped_w, height) = if raw_w.get() > avail_w.get() && raw_w.get() > 0.0 {
+            let scale = avail_w.get() / raw_w.get();
+            (avail_w, Pt::new(raw_h.get() * scale))
+        } else {
+            (raw_w, raw_h)
+        };
 
         if cursor_y.get() + height.get() > bottom_limit.get()
             && cursor_y.get() > ps.margins.top.get()
@@ -444,7 +663,14 @@ impl<'a> LayoutEngine<'a> {
                 if row_idx >= header_rows.len() {
                     for hdr in &header_rows {
                         if let Some(page) = pages.last_mut() {
-                            emit_table_row(hdr, origin_x, *cursor_y, padding, &mut page.items);
+                            emit_table_row(
+                                self.fonts,
+                                hdr,
+                                origin_x,
+                                *cursor_y,
+                                padding,
+                                &mut page.items,
+                            );
                         }
                         *cursor_y += hdr.height;
                     }
@@ -452,7 +678,14 @@ impl<'a> LayoutEngine<'a> {
             }
 
             if let Some(page) = pages.last_mut() {
-                emit_table_row(laid_row, origin_x, *cursor_y, padding, &mut page.items);
+                emit_table_row(
+                    self.fonts,
+                    laid_row,
+                    origin_x,
+                    *cursor_y,
+                    padding,
+                    &mut page.items,
+                );
             }
             *cursor_y += laid_row.height;
         }
@@ -622,8 +855,14 @@ impl<'a> LayoutEngine<'a> {
                     }
                 }
                 Inline::Image(img) => {
-                    let w = img.width.unwrap_or(Pt::new(64.0));
-                    let h = img.height.unwrap_or(Pt::new(64.0));
+                    let (w, h) = resolve_image_dimensions(
+                        doc,
+                        img.resource_id,
+                        img.width,
+                        img.height,
+                        64.0,
+                        64.0,
+                    );
                     if !current.fragments.is_empty()
                         && current.width.get() + w.get() > max_width.get()
                     {
@@ -795,15 +1034,124 @@ struct LaidTableRow {
     cells: Vec<LaidTableCell>,
 }
 
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn emit_line(
+    fonts: &FontRegistry,
     line: &WrappedLine,
     origin_x: Pt,
     y: Pt,
     avail_w: Pt,
     alignment: Alignment,
+    is_last_line: bool,
     out: &mut Vec<LayoutItem>,
 ) {
     let extra = (avail_w.get() - line.width.get()).max(0.0);
+
+    // True full-width justification on non-last lines by distributing extra width across spaces.
+    if alignment == Alignment::Justify
+        && !is_last_line
+        && extra > 0.5
+        && extra < avail_w.get() * 0.45
+        && line
+            .fragments
+            .iter()
+            .all(|f| matches!(f, LineFragment::Text { .. }))
+    {
+        struct WordPiece {
+            text: String,
+            width: Pt,
+            font_id: FontId,
+            font_size: Pt,
+            color: Color,
+            underline: UnderlineStyle,
+            link_target: Option<String>,
+            is_ws: bool,
+        }
+        let mut word_pieces: Vec<WordPiece> = Vec::new();
+        for frag in &line.fragments {
+            if let LineFragment::Text {
+                text,
+                font_id,
+                font_size,
+                color,
+                underline,
+                link_target,
+                ..
+            } = frag
+            {
+                for tok in split_preserving_whitespace(text) {
+                    let is_ws = tok.trim().is_empty();
+                    let width = fonts.measure_text(*font_id, *font_size, tok);
+                    word_pieces.push(WordPiece {
+                        text: tok.to_owned(),
+                        width,
+                        font_id: *font_id,
+                        font_size: *font_size,
+                        color: *color,
+                        underline: *underline,
+                        link_target: link_target.clone(),
+                        is_ws,
+                    });
+                }
+            }
+        }
+        while word_pieces.last().is_some_and(|p| p.is_ws) {
+            word_pieces.pop();
+        }
+        let ws_count = word_pieces.iter().filter(|p| p.is_ws).count();
+        if ws_count > 0 {
+            let content_w: f32 = word_pieces.iter().map(|p| p.width.get()).sum();
+            let gap_extra = (avail_w.get() - content_w).max(0.0);
+            #[allow(clippy::cast_precision_loss)]
+            let per_space = gap_extra / ws_count as f32;
+            let mut x = origin_x;
+            for piece in word_pieces {
+                if piece.is_ws {
+                    x += Pt::new(piece.width.get() + per_space);
+                    continue;
+                }
+                let shaped = fonts
+                    .shape_text(piece.font_id, piece.font_size, &piece.text)
+                    .unwrap_or_default();
+                out.push(LayoutItem::Text(PositionedText {
+                    x,
+                    y,
+                    baseline_offset: line.baseline_offset,
+                    width: piece.width,
+                    height: line.height,
+                    text: piece.text,
+                    font_id: piece.font_id,
+                    font_size: piece.font_size,
+                    color: piece.color,
+                    underline: piece.underline,
+                    shaped_glyphs: shaped,
+                }));
+                if piece.underline != UnderlineStyle::None {
+                    let ul_y = y + line.baseline_offset + Pt::new(1.5);
+                    out.push(LayoutItem::Line(PositionedLine {
+                        x1: x,
+                        y1: ul_y,
+                        x2: x + piece.width,
+                        y2: ul_y,
+                        width: Pt::new(0.6),
+                        color: piece.color,
+                    }));
+                }
+                if let Some(target) = piece.link_target {
+                    out.push(LayoutItem::Link(PositionedLink {
+                        x,
+                        y,
+                        width: piece.width,
+                        height: line.height,
+                        target,
+                    }));
+                }
+                x += piece.width;
+            }
+            return;
+        }
+    }
+
     let mut x = match alignment {
         Alignment::Left | Alignment::Justify => origin_x,
         Alignment::Center => origin_x + Pt::new(extra / 2.0),
@@ -821,6 +1169,9 @@ fn emit_line(
                 underline,
                 link_target,
             } => {
+                let shaped = fonts
+                    .shape_text(*font_id, *font_size, text)
+                    .unwrap_or_default();
                 out.push(LayoutItem::Text(PositionedText {
                     x,
                     y,
@@ -832,6 +1183,7 @@ fn emit_line(
                     font_size: *font_size,
                     color: *color,
                     underline: *underline,
+                    shaped_glyphs: shaped,
                 }));
                 if *underline != UnderlineStyle::None {
                     let ul_y = y + line.baseline_offset + Pt::new(1.5);
@@ -873,7 +1225,14 @@ fn emit_line(
     }
 }
 
-fn emit_table_row(row: &LaidTableRow, origin_x: Pt, y: Pt, padding: Pt, out: &mut Vec<LayoutItem>) {
+fn emit_table_row(
+    fonts: &FontRegistry,
+    row: &LaidTableRow,
+    origin_x: Pt,
+    y: Pt,
+    padding: Pt,
+    out: &mut Vec<LayoutItem>,
+) {
     for cell in &row.cells {
         let cell_x = origin_x + cell.x_offset;
         if let Some(fill) = cell.background {
@@ -950,8 +1309,18 @@ fn emit_table_row(row: &LaidTableRow, origin_x: Pt, y: Pt, padding: Pt, out: &mu
         let mut text_y = y + padding + Pt::new(v_offset);
         let text_x = cell_x + padding;
         let text_w = Pt::new((cell.width.get() - padding.get() * 2.0).max(8.0));
-        for (line, align) in &cell.lines {
-            emit_line(line, text_x, text_y, text_w, *align, out);
+        let cell_line_count = cell.lines.len();
+        for (l_idx, (line, align)) in cell.lines.iter().enumerate() {
+            emit_line(
+                fonts,
+                line,
+                text_x,
+                text_y,
+                text_w,
+                *align,
+                l_idx + 1 == cell_line_count,
+                out,
+            );
             text_y += line.height;
         }
     }
@@ -1044,4 +1413,236 @@ fn split_preserving_whitespace(text: &str) -> Vec<&str> {
         tokens.push(&text[start..]);
     }
     tokens
+}
+
+fn detect_heading_level(p: &Paragraph, stylesheet: &quildoc_ir::Stylesheet) -> Option<u8> {
+    if let Some(id) = &p.style_id {
+        let lower = id.as_str().to_ascii_lowercase();
+        if lower == "title" || lower == "heading1" || lower == "heading 1" || lower == "h1" {
+            return Some(1);
+        }
+        if lower == "heading2" || lower == "heading 2" || lower == "h2" {
+            return Some(2);
+        }
+        if lower == "heading3" || lower == "heading 3" || lower == "h3" {
+            return Some(3);
+        }
+        if lower == "heading4" || lower == "heading 4" || lower == "h4" {
+            return Some(4);
+        }
+    }
+    if p.inlines.len() == 1
+        && let Inline::TextRun(run) = &p.inlines[0]
+        && let Ok(resolved) = stylesheet.resolve_text_style(
+            p.style_id.as_ref(),
+            &p.style,
+            run.style_id.as_ref(),
+            &run.style,
+        )
+        && resolved.bold
+    {
+        let size = resolved.font_size.get();
+        if size >= 20.0 {
+            return Some(1);
+        }
+        if size >= 15.0 {
+            return Some(2);
+        }
+        if size >= 13.0 {
+            return Some(3);
+        }
+    }
+    None
+}
+
+/// Resolves display `(width, height)` for an image, preserving the intrinsic aspect ratio
+/// whenever only one dimension is specified.
+fn resolve_image_dimensions(
+    doc: &Document,
+    resource_id: ResourceId,
+    width: Option<Pt>,
+    height: Option<Pt>,
+    default_w: f32,
+    default_h: f32,
+) -> (Pt, Pt) {
+    match (width, height) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => {
+            if let Some((iw, ih)) = probe_intrinsic_size(doc, resource_id)
+                && iw > 0.0
+                && ih > 0.0
+            {
+                (w, Pt::new(w.get() * (ih / iw)))
+            } else {
+                (w, Pt::new(default_h))
+            }
+        }
+        (None, Some(h)) => {
+            if let Some((iw, ih)) = probe_intrinsic_size(doc, resource_id)
+                && iw > 0.0
+                && ih > 0.0
+            {
+                (Pt::new(h.get() * (iw / ih)), h)
+            } else {
+                (Pt::new(default_w), h)
+            }
+        }
+        (None, None) => {
+            if let Some((iw, ih)) = probe_intrinsic_size(doc, resource_id)
+                && iw > 0.0
+                && ih > 0.0
+            {
+                // Convert CSS px (96 DPI) to pt (72 DPI) when neither dimension is given.
+                (Pt::new(iw * 0.75), Pt::new(ih * 0.75))
+            } else {
+                (Pt::new(default_w), Pt::new(default_h))
+            }
+        }
+    }
+}
+
+fn probe_intrinsic_size(doc: &Document, resource_id: ResourceId) -> Option<(f32, f32)> {
+    let res = doc.resources.get_image(resource_id)?;
+    if let (Some(w), Some(h)) = (res.width_px, res.height_px)
+        && w > 0
+        && h > 0
+    {
+        #[allow(clippy::cast_precision_loss)]
+        return Some((w as f32, h as f32));
+    }
+    let bytes = &res.bytes;
+    match res.format {
+        ImageFormat::Png => probe_png_dimensions(bytes),
+        ImageFormat::Jpeg => probe_jpeg_dimensions(bytes),
+        ImageFormat::WebP => probe_webp_dimensions(bytes),
+        ImageFormat::Svg => probe_svg_dimensions(bytes),
+    }
+}
+
+fn probe_png_dimensions(bytes: &[u8]) -> Option<(f32, f32)> {
+    if bytes.len() < 24 || &bytes[0..8] != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    let w = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let h = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    #[allow(clippy::cast_precision_loss)]
+    Some((w as f32, h as f32))
+}
+
+fn probe_jpeg_dimensions(bytes: &[u8]) -> Option<(f32, f32)> {
+    if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+        return None;
+    }
+    let mut i = 2usize;
+    while i + 1 < bytes.len() {
+        if bytes[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        while i < bytes.len() && bytes[i] == 0xFF {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let marker = bytes[i];
+        i += 1;
+        if marker == 0xD9 || marker == 0xDA {
+            break;
+        }
+        if (0xD0..=0xD7).contains(&marker) || marker == 0x01 {
+            continue;
+        }
+        if i + 1 >= bytes.len() {
+            break;
+        }
+        let seg_len = usize::from(u16::from_be_bytes([bytes[i], bytes[i + 1]]));
+        if seg_len < 2 || i + seg_len > bytes.len() {
+            break;
+        }
+        if matches!(marker, 0xC0..=0xC2) && seg_len >= 8 {
+            let h = u32::from(u16::from_be_bytes([bytes[i + 3], bytes[i + 4]]));
+            let w = u32::from(u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]));
+            #[allow(clippy::cast_precision_loss)]
+            return Some((w as f32, h as f32));
+        }
+        i += seg_len;
+    }
+    None
+}
+
+fn probe_webp_dimensions(bytes: &[u8]) -> Option<(f32, f32)> {
+    if bytes.len() < 30 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+        return None;
+    }
+    match &bytes[12..16] {
+        b"VP8 "
+            if bytes.len() >= 30 && bytes[23] == 0x9D && bytes[24] == 0x01 && bytes[25] == 0x2A =>
+        {
+            let w = u32::from(u16::from_le_bytes([bytes[26], bytes[27]]) & 0x3FFF);
+            let h = u32::from(u16::from_le_bytes([bytes[28], bytes[29]]) & 0x3FFF);
+            #[allow(clippy::cast_precision_loss)]
+            Some((w as f32, h as f32))
+        }
+        b"VP8L" if bytes.len() >= 25 && bytes[20] == 0x2F => {
+            let bits = u32::from_le_bytes([bytes[21], bytes[22], bytes[23], bytes[24]]);
+            let w = (bits & 0x3FFF) + 1;
+            let h = ((bits >> 14) & 0x3FFF) + 1;
+            #[allow(clippy::cast_precision_loss)]
+            Some((w as f32, h as f32))
+        }
+        b"VP8X" if bytes.len() >= 30 => {
+            let w = 1
+                + (u32::from(bytes[24])
+                    | (u32::from(bytes[25]) << 8)
+                    | (u32::from(bytes[26]) << 16));
+            let h = 1
+                + (u32::from(bytes[27])
+                    | (u32::from(bytes[28]) << 8)
+                    | (u32::from(bytes[29]) << 16));
+            #[allow(clippy::cast_precision_loss)]
+            Some((w as f32, h as f32))
+        }
+        _ => None,
+    }
+}
+
+fn probe_svg_dimensions(bytes: &[u8]) -> Option<(f32, f32)> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let svg_pos = text.find("<svg")?;
+    let tag_end = text[svg_pos..].find('>')?;
+    let header = &text[svg_pos..svg_pos + tag_end];
+
+    if let Some(vb) = extract_xml_attr(header, "viewBox") {
+        let nums: Vec<f32> = vb
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|s| !s.is_empty())
+            .filter_map(|s| s.parse::<f32>().ok())
+            .collect();
+        if nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
+            return Some((nums[2], nums[3]));
+        }
+    }
+    let w = extract_xml_attr(header, "width").and_then(parse_svg_len)?;
+    let h = extract_xml_attr(header, "height").and_then(parse_svg_len)?;
+    (w > 0.0 && h > 0.0).then_some((w, h))
+}
+
+fn extract_xml_attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let needle = format!("{name}=");
+    let pos = tag.find(&needle)? + needle.len();
+    let rest = tag[pos..].trim_start();
+    let quote = rest.as_bytes().first().copied()?;
+    if quote != b'"' && quote != b'\'' {
+        return None;
+    }
+    let inner = &rest[1..];
+    let end = inner.find(quote as char)?;
+    Some(&inner[..end])
+}
+
+fn parse_svg_len(s: &str) -> Option<f32> {
+    let trimmed = s.trim();
+    let num = trimmed.trim_end_matches("px").trim_end_matches("pt").trim();
+    num.parse::<f32>().ok()
 }

@@ -1,6 +1,6 @@
 //! PDF 1.7 emission backend converting [`LayoutTree`] into valid PDF bytes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -8,12 +8,15 @@ use pdf_writer::types::{
     ActionType, AnnotationType, BorderType, CidFontType, FontFlags, SystemInfo,
 };
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
-use quildoc_ir::{Diagnostic, DiagnosticCode, Diagnostics, Document, ResourceId};
-use quildoc_layout::{FontId, FontRegistry, LayoutEngine, LayoutItem, LayoutTree, StandardFont};
+use quildoc_ir::{Diagnostic, DiagnosticCode, Diagnostics, Document, ImageFormat, ResourceId};
+use quildoc_layout::{
+    FontId, FontRegistry, LayoutEngine, LayoutItem, LayoutTree, ShapedGlyph, StandardFont,
+};
 use ttf_parser::Face;
 
 use crate::error::PdfError;
 use crate::image::{JpegColorSpace, PdfImageData, prepare_pdf_image, zlib_compress};
+use crate::svg::render_svg_to_pdf;
 
 /// Renders `quildoc_ir::Document` (via `quildoc-layout`) into PDF 1.7 bytes.
 pub struct PdfRenderer<'a> {
@@ -95,9 +98,10 @@ impl<'a> PdfRenderer<'a> {
         let pages_id = alloc();
         let info_id = alloc();
 
-        // Collect all fonts and images actually referenced in the layout tree.
+        // Collect all fonts, raster images, and watermark opacity states referenced in the layout tree.
         let mut font_map: BTreeMap<FontId, (String, Ref)> = BTreeMap::new();
         let mut image_map: BTreeMap<ResourceId, (String, Ref)> = BTreeMap::new();
+        let mut ext_gs_map: BTreeMap<u32, (String, Ref)> = BTreeMap::new();
 
         for page in &layout.pages {
             for item in &page.items {
@@ -108,9 +112,24 @@ impl<'a> PdfRenderer<'a> {
                             .entry(t.font_id)
                             .or_insert_with(|| (format!("F{next_idx}"), alloc()));
                     }
+                    LayoutItem::Watermark(wm) => {
+                        let next_idx = font_map.len() + 1;
+                        font_map
+                            .entry(wm.font_id)
+                            .or_insert_with(|| (format!("F{next_idx}"), alloc()));
+                        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                        let alpha_key = (wm.opacity.clamp(0.0, 1.0) * 1000.0).round() as u32;
+                        let gs_idx = ext_gs_map.len() + 1;
+                        ext_gs_map
+                            .entry(alpha_key)
+                            .or_insert_with(|| (format!("GS{gs_idx}"), alloc()));
+                    }
                     LayoutItem::Image(img)
                         if !image_map.contains_key(&img.resource_id)
-                            && document.resources.contains_image(img.resource_id) =>
+                            && document
+                                .resources
+                                .get_image(img.resource_id)
+                                .is_some_and(|r| r.format != ImageFormat::Svg) =>
                     {
                         let next_idx = image_map.len() + 1;
                         image_map.insert(img.resource_id, (format!("Im{next_idx}"), alloc()));
@@ -120,25 +139,58 @@ impl<'a> PdfRenderer<'a> {
             }
         }
 
-        // Emit Font objects (Standard 14 Type1 or embedded TrueType Type0/CIDFontType2).
-        let mut loaded_font_glyphs: BTreeMap<usize, BTreeMap<char, u16>> = BTreeMap::new();
+        // Emit ExtGState objects for translucent watermarks.
+        for (&alpha_key, (_, gs_ref)) in &ext_gs_map {
+            #[allow(clippy::cast_precision_loss)]
+            let alpha = alpha_key as f32 / 1000.0;
+            pdf.ext_graphics(*gs_ref).non_stroking_alpha(alpha).finish();
+        }
+
+        // Collect used glyphs per loaded TrueType font (for subsetting & ToUnicode CMap).
+        let mut loaded_font_usage: BTreeMap<usize, FontGlyphUsage> = BTreeMap::new();
         for page in &layout.pages {
             for item in &page.items {
-                if let LayoutItem::Text(t) = item
-                    && let FontId::Loaded(idx) = t.font_id
-                    && let Some(loaded) = self.fonts.get_loaded(idx)
-                    && let Ok(face) = Face::parse(&loaded.bytes, 0)
-                {
-                    let map = loaded_font_glyphs.entry(idx).or_default();
-                    for ch in t.text.chars() {
-                        if let Some(gid) = face.glyph_index(ch) {
-                            map.insert(ch, gid.0);
+                match item {
+                    LayoutItem::Text(t) => {
+                        if let FontId::Loaded(idx) = t.font_id
+                            && let Some(loaded) = self.fonts.get_loaded(idx)
+                            && let Ok(face) = Face::parse(&loaded.bytes, 0)
+                        {
+                            let usage = loaded_font_usage.entry(idx).or_default();
+                            for g in &t.shaped_glyphs {
+                                usage.used_gids.insert(g.glyph_id);
+                            }
+                            for ch in t.text.chars() {
+                                if let Some(gid) = face.glyph_index(ch) {
+                                    usage.used_gids.insert(gid.0);
+                                    usage.char_to_gid.insert(ch, gid.0);
+                                    usage.gid_to_char.entry(gid.0).or_insert(ch);
+                                }
+                            }
                         }
                     }
+                    LayoutItem::Watermark(wm) => {
+                        if let FontId::Loaded(idx) = wm.font_id
+                            && let Some(loaded) = self.fonts.get_loaded(idx)
+                            && let Ok(face) = Face::parse(&loaded.bytes, 0)
+                        {
+                            let usage = loaded_font_usage.entry(idx).or_default();
+                            for ch in wm.text.chars() {
+                                if let Some(gid) = face.glyph_index(ch) {
+                                    usage.used_gids.insert(gid.0);
+                                    usage.char_to_gid.insert(ch, gid.0);
+                                    usage.gid_to_char.entry(gid.0).or_insert(ch);
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
 
+        // Subset and emit Font objects (Standard 14 Type1 or subsetted TrueType Type0/CIDFontType2).
+        let mut prepared_fonts: BTreeMap<usize, PreparedFontMap> = BTreeMap::new();
         for (&font_id, (_, font_ref)) in &font_map {
             match font_id {
                 FontId::Standard(std_font) => {
@@ -150,11 +202,12 @@ impl<'a> PdfRenderer<'a> {
                         let desc_ref = alloc();
                         let stream_ref = alloc();
                         let cmap_ref = alloc();
-                        let glyphs = loaded_font_glyphs.get(&idx);
-                        emit_truetype_font(
+                        let usage = loaded_font_usage.get(&idx);
+                        let prepared = emit_truetype_font(
                             &mut pdf, *font_ref, cid_ref, desc_ref, stream_ref, cmap_ref, loaded,
-                            glyphs,
+                            usage, idx,
                         )?;
+                        prepared_fonts.insert(idx, prepared);
                     } else {
                         emit_standard_font(&mut pdf, *font_ref, StandardFont::Helvetica);
                     }
@@ -315,8 +368,51 @@ impl<'a> PdfRenderer<'a> {
                                     content.show(Str(&encoded));
                                 }
                                 FontId::Loaded(idx) => {
+                                    let glyph_bytes = encode_cid_glyphs(
+                                        &t.text,
+                                        &t.shaped_glyphs,
+                                        prepared_fonts.get(&idx),
+                                    );
+                                    content.show(Str(&glyph_bytes));
+                                }
+                            }
+                            content.end_text();
+                            content.restore_state();
+                        }
+                    }
+                    LayoutItem::Watermark(wm) => {
+                        if let Some((font_name, _)) = font_map.get(&wm.font_id) {
+                            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                            let alpha_key = (wm.opacity.clamp(0.0, 1.0) * 1000.0).round() as u32;
+                            let rad = wm.angle_deg.to_radians();
+                            let cos = rad.cos();
+                            let sin = rad.sin();
+                            let cx = wm.x.get();
+                            let cy = page_h - wm.y.get();
+                            let half_w = wm.width.get() / 2.0;
+                            let half_h = wm.font_size.get() * 0.35;
+
+                            content.save_state();
+                            if let Some((gs_name, _)) = ext_gs_map.get(&alpha_key) {
+                                content.set_parameters(Name(gs_name.as_bytes()));
+                            }
+                            content.set_fill_rgb(
+                                f32::from(wm.color.r) / 255.0,
+                                f32::from(wm.color.g) / 255.0,
+                                f32::from(wm.color.b) / 255.0,
+                            );
+                            content.transform([cos, sin, -sin, cos, cx, cy]);
+                            content.begin_text();
+                            content.set_font(Name(font_name.as_bytes()), wm.font_size.get());
+                            content.next_line(-half_w, -half_h);
+                            match wm.font_id {
+                                FontId::Standard(_) => {
+                                    let encoded = encode_winansi(&wm.text);
+                                    content.show(Str(&encoded));
+                                }
+                                FontId::Loaded(idx) => {
                                     let glyph_bytes =
-                                        encode_cid_glyphs(&t.text, loaded_font_glyphs.get(&idx));
+                                        encode_cid_glyphs(&wm.text, &[], prepared_fonts.get(&idx));
                                     content.show(Str(&glyph_bytes));
                                 }
                             }
@@ -325,8 +421,27 @@ impl<'a> PdfRenderer<'a> {
                         }
                     }
                     LayoutItem::Image(img) => {
-                        if let Some((img_name, _)) = valid_images.get(&img.resource_id) {
-                            let pdf_y = page_h - img.y.get() - img.height.get();
+                        let pdf_y = page_h - img.y.get() - img.height.get();
+                        if let Some(res) = document.resources.get_image(img.resource_id)
+                            && res.format == ImageFormat::Svg
+                        {
+                            if let Err(err) = render_svg_to_pdf(
+                                &res.bytes,
+                                img.x.get(),
+                                pdf_y,
+                                img.width.get(),
+                                img.height.get(),
+                                &mut content,
+                            ) {
+                                diagnostics.push(Diagnostic::warning(
+                                    DiagnosticCode::UnsupportedImage,
+                                    format!(
+                                        "skipped SVG image {} during PDF export: {err}",
+                                        img.resource_id
+                                    ),
+                                ));
+                            }
+                        } else if let Some((img_name, _)) = valid_images.get(&img.resource_id) {
                             content.save_state();
                             content.transform([
                                 img.width.get(),
@@ -404,6 +519,12 @@ impl<'a> PdfRenderer<'a> {
                     xobjs.pair(Name(name.as_bytes()), *img_ref);
                 }
             }
+            if !ext_gs_map.is_empty() {
+                let mut gs_dict = resources.ext_g_states();
+                for (name, gs_ref) in ext_gs_map.values() {
+                    gs_dict.pair(Name(name.as_bytes()), *gs_ref);
+                }
+            }
             resources.finish();
             pdf_page.finish();
         }
@@ -439,6 +560,27 @@ fn emit_standard_font(pdf: &mut Pdf, font_ref: Ref, std_font: StandardFont) {
     font.finish();
 }
 
+#[derive(Default)]
+struct FontGlyphUsage {
+    used_gids: BTreeSet<u16>,
+    char_to_gid: BTreeMap<char, u16>,
+    gid_to_char: BTreeMap<u16, char>,
+}
+
+struct PreparedFontMap {
+    orig_to_new_gid: BTreeMap<u16, u16>,
+    char_to_orig_gid: BTreeMap<char, u16>,
+}
+
+impl PreparedFontMap {
+    fn map_gid(&self, orig_gid: u16) -> u16 {
+        self.orig_to_new_gid
+            .get(&orig_gid)
+            .copied()
+            .unwrap_or(orig_gid)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_truetype_font(
     pdf: &mut Pdf,
@@ -448,26 +590,53 @@ fn emit_truetype_font(
     stream_ref: Ref,
     cmap_ref: Ref,
     loaded: &quildoc_layout::LoadedFont,
-    glyphs: Option<&BTreeMap<char, u16>>,
-) -> Result<(), PdfError> {
+    usage: Option<&FontGlyphUsage>,
+    font_index: usize,
+) -> Result<PreparedFontMap, PdfError> {
     let ps_name: String = loaded
         .name
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
         .collect();
-    let base_name = if ps_name.is_empty() {
+    let clean_name = if ps_name.is_empty() {
         "QuildocFont".to_owned()
     } else {
         ps_name
     };
 
-    // Compress and embed raw TTF bytes in FontFile2.
-    let compressed_ttf = zlib_compress(&loaded.bytes)?;
+    // Attempt TrueType subsetting via `subsetter` so only actually used glyphs are embedded.
+    let mut gids_sorted: Vec<u16> = vec![0];
+    if let Some(u) = usage {
+        gids_sorted.extend(u.used_gids.iter().copied());
+    }
+    gids_sorted.sort_unstable();
+    gids_sorted.dedup();
+
+    let remapper = subsetter::GlyphRemapper::new_from_glyphs_sorted(&gids_sorted);
+    let (font_bytes, orig_to_new_gid, base_name) =
+        if let Ok(subset_bytes) = subsetter::subset(&loaded.bytes, 0, &remapper) {
+            let mut map = BTreeMap::new();
+            for &old_gid in &gids_sorted {
+                if let Some(new_gid) = remapper.get(old_gid) {
+                    map.insert(old_gid, new_gid);
+                }
+            }
+            let tag_c = (b'A' + u8::try_from(font_index % 26).unwrap_or(0)) as char;
+            let tag = format!("QDOCA{tag_c}+{clean_name}");
+            (subset_bytes, map, tag)
+        } else {
+            // Graceful fallback to full font bytes with identity GID mapping.
+            let map: BTreeMap<u16, u16> = gids_sorted.iter().map(|&g| (g, g)).collect();
+            (loaded.bytes.to_vec(), map, clean_name)
+        };
+
+    // Compress and embed subsetted TTF bytes in FontFile2.
+    let compressed_ttf = zlib_compress(&font_bytes)?;
     pdf.stream(stream_ref, &compressed_ttf)
         .filter(Filter::FlateDecode)
         .pair(
             Name(b"Length1"),
-            i32::try_from(loaded.bytes.len()).unwrap_or(0),
+            i32::try_from(font_bytes.len()).unwrap_or(0),
         );
 
     let scale = 1000.0 / f32::from(loaded.units_per_em.max(1));
@@ -489,7 +658,7 @@ fn emit_truetype_font(
         desc.finish();
     }
 
-    // CIDFontType2 with per-glyph horizontal widths.
+    // CIDFontType2 with per-glyph horizontal widths keyed by remapped subset GIDs.
     {
         let mut cid = pdf.cid_font(cid_ref);
         cid.subtype(CidFontType::Type2);
@@ -503,24 +672,22 @@ fn emit_truetype_font(
         cid.default_width(500.0);
         cid.cid_to_gid_map_predefined(Name(b"Identity"));
 
-        if let Some(glyph_map) = glyphs
-            && let Ok(face) = Face::parse(&loaded.bytes, 0)
-        {
+        if let Ok(face) = Face::parse(&loaded.bytes, 0) {
             let mut widths = cid.widths();
-            for &gid in glyph_map.values() {
+            for (&old_gid, &new_gid) in &orig_to_new_gid {
                 let adv = face
-                    .glyph_hor_advance(ttf_parser::GlyphId(gid))
+                    .glyph_hor_advance(ttf_parser::GlyphId(old_gid))
                     .unwrap_or(loaded.units_per_em / 2);
                 let w = f32::from(adv) * scale;
-                widths.same(gid, gid, w);
+                widths.same(new_gid, new_gid, w);
             }
             widths.finish();
         }
         cid.finish();
     }
 
-    // ToUnicode CMap so text copy/paste and search work in PDF viewers.
-    let cmap = build_to_unicode_cmap(glyphs);
+    // ToUnicode CMap keyed by remapped subset GIDs so text copy/paste and search work.
+    let cmap = build_to_unicode_cmap(usage, &orig_to_new_gid);
     let compressed_cmap = zlib_compress(cmap.as_bytes())?;
     pdf.stream(cmap_ref, &compressed_cmap)
         .filter(Filter::FlateDecode);
@@ -535,10 +702,16 @@ fn emit_truetype_font(
         type0.finish();
     }
 
-    Ok(())
+    Ok(PreparedFontMap {
+        orig_to_new_gid,
+        char_to_orig_gid: usage.map(|u| u.char_to_gid.clone()).unwrap_or_default(),
+    })
 }
 
-fn build_to_unicode_cmap(glyphs: Option<&BTreeMap<char, u16>>) -> String {
+fn build_to_unicode_cmap(
+    usage: Option<&FontGlyphUsage>,
+    orig_to_new_gid: &BTreeMap<u16, u16>,
+) -> String {
     let mut out = String::from(
         "/CIDInit /ProcSet findresource begin\n\
          12 dict begin\n\
@@ -551,14 +724,20 @@ fn build_to_unicode_cmap(glyphs: Option<&BTreeMap<char, u16>>) -> String {
          endcodespacerange\n",
     );
 
-    if let Some(map) = glyphs {
-        let entries: Vec<(u16, u32)> = map.iter().map(|(&ch, &gid)| (gid, ch as u32)).collect();
+    if let Some(u) = usage {
+        let entries: Vec<(u16, u32)> = u
+            .gid_to_char
+            .iter()
+            .filter_map(|(&old_gid, &ch)| {
+                let new_gid = orig_to_new_gid.get(&old_gid).copied()?;
+                let cp = ch as u32;
+                (cp <= 0xFFFF).then_some((new_gid, cp))
+            })
+            .collect();
         for chunk in entries.chunks(100) {
             let _ = writeln!(out, "{} beginbfchar", chunk.len());
             for &(gid, cp) in chunk {
-                if cp <= 0xFFFF {
-                    let _ = writeln!(out, "<{gid:04X}> <{cp:04X}>");
-                }
+                let _ = writeln!(out, "<{gid:04X}> <{cp:04X}>");
             }
             out.push_str("endbfchar\n");
         }
@@ -568,10 +747,25 @@ fn build_to_unicode_cmap(glyphs: Option<&BTreeMap<char, u16>>) -> String {
     out
 }
 
-fn encode_cid_glyphs(text: &str, glyphs: Option<&BTreeMap<char, u16>>) -> Vec<u8> {
+fn encode_cid_glyphs(
+    text: &str,
+    shaped: &[ShapedGlyph],
+    prepared: Option<&PreparedFontMap>,
+) -> Vec<u8> {
+    if !shaped.is_empty() {
+        let mut out = Vec::with_capacity(shaped.len() * 2);
+        for g in shaped {
+            let gid = prepared.map_or(g.glyph_id, |m| m.map_gid(g.glyph_id));
+            out.extend_from_slice(&gid.to_be_bytes());
+        }
+        return out;
+    }
+
     let mut out = Vec::with_capacity(text.len() * 2);
     for ch in text.chars() {
-        let gid = glyphs.and_then(|m| m.get(&ch).copied()).unwrap_or(0);
+        let gid = prepared
+            .and_then(|m| m.char_to_orig_gid.get(&ch).copied().map(|g| m.map_gid(g)))
+            .unwrap_or(0);
         out.extend_from_slice(&gid.to_be_bytes());
     }
     out

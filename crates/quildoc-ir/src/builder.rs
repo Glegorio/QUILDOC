@@ -7,7 +7,8 @@ use std::fmt::Write as _;
 
 use crate::ir::{
     Block, Document, HeaderFooter, ImageBlock, Inline, InlineImage, LineBreak, Link, List,
-    ListItem, ListKind, PageSetup, Paragraph, Section, Table, TableCell, TableRow, TextRun,
+    ListItem, ListKind, PageSetup, Paragraph, Section, Table, TableCell, TableOfContents, TableRow,
+    TextRun, Watermark,
 };
 use crate::resource::{ImageFormat, ResourceId};
 use crate::style::{Alignment, Borders, Color, ParagraphStyle, Style, TextStyle};
@@ -95,6 +96,53 @@ impl Document {
         let mut hf = HeaderFooter::new();
         hf.push_block(Block::Paragraph(Paragraph::from_text(text)));
         self.active_section_mut().footer = Some(hf);
+        self
+    }
+
+    /// Configures whether the first page of the active section uses its own header/footer.
+    pub fn different_first_page(mut self, enabled: bool) -> Self {
+        self.active_section_mut().different_first_page = enabled;
+        self
+    }
+
+    /// Sets a plain-text header exclusively for the first page of the active section
+    /// (automatically enables `different_first_page`).
+    pub fn first_page_header_text(mut self, text: impl Into<String>) -> Self {
+        let mut hf = HeaderFooter::new();
+        hf.push_block(Block::Paragraph(Paragraph::from_text(text)));
+        let sec = self.active_section_mut();
+        sec.different_first_page = true;
+        sec.first_page_header = Some(hf);
+        self
+    }
+
+    /// Sets a plain-text footer exclusively for the first page of the active section
+    /// (automatically enables `different_first_page`).
+    pub fn first_page_footer_text(mut self, text: impl Into<String>) -> Self {
+        let mut hf = HeaderFooter::new();
+        hf.push_block(Block::Paragraph(Paragraph::from_text(text)));
+        let sec = self.active_section_mut();
+        sec.different_first_page = true;
+        sec.first_page_footer = Some(hf);
+        self
+    }
+
+    /// Adds a translucent diagonal watermark rendered on every page.
+    pub fn watermark(mut self, text: impl Into<String>) -> Self {
+        self.watermark = Some(Watermark::new(text));
+        self
+    }
+
+    /// Sets a custom [`Watermark`] configuration on this document.
+    pub fn with_watermark(mut self, watermark: Watermark) -> Self {
+        self.watermark = Some(watermark);
+        self
+    }
+
+    /// Appends an automatic [`TableOfContents`] block to the active section.
+    pub fn table_of_contents(mut self, title: impl Into<String>) -> Self {
+        self.active_section_mut()
+            .push_block(Block::TableOfContents(TableOfContents::new(title)));
         self
     }
 
@@ -204,6 +252,30 @@ impl Document {
     }
 
     /// Registers an image in [`Document::resources`] and appends it as a centered block image.
+    ///
+    /// Pass `None` for either `width` or `height` to automatically preserve the image's
+    /// intrinsic aspect ratio during layout.
+    pub fn image_block_proportional(
+        mut self,
+        format: ImageFormat,
+        bytes: impl Into<std::sync::Arc<[u8]>>,
+        width: Option<Pt>,
+        height: Option<Pt>,
+        alt_text: impl Into<String>,
+    ) -> Self {
+        let id = self.resources.insert_image(format, bytes);
+        self.active_section_mut()
+            .push_block(Block::Image(ImageBlock {
+                resource_id: id,
+                width,
+                height,
+                alt_text: Some(alt_text.into()),
+                alignment: Some(Alignment::Center),
+            }));
+        self
+    }
+
+    /// Registers an image in [`Document::resources`] and appends it as a centered block image.
     pub fn image_block(
         mut self,
         format: ImageFormat,
@@ -292,6 +364,13 @@ impl Document {
                     }
                     Block::Image(img) => {
                         let _ = writeln!(out, "    [{b_idx}] Image ({})", img.resource_id);
+                    }
+                    Block::TableOfContents(toc) => {
+                        let _ = writeln!(
+                            out,
+                            "    [{b_idx}] TableOfContents (\"{}\", max_level={})",
+                            toc.title, toc.max_level
+                        );
                     }
                     Block::PageBreak => {
                         let _ = writeln!(out, "    [{b_idx}] PageBreak");

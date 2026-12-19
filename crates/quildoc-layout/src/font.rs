@@ -1,4 +1,5 @@
-//! Configurable font registry and glyph width measurement (`ttf-parser` + Standard 14 fallback).
+//! Configurable font registry, OpenType shaping (`rustybuzz`), and glyph width measurement
+//! (`ttf-parser` + Standard 14 fallback + optional `bundled-fonts`).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -8,6 +9,27 @@ use quildoc_ir::{Diagnostic, DiagnosticCode, Diagnostics, Pt};
 use ttf_parser::Face;
 
 use crate::error::LayoutError;
+
+/// A single shaped glyph produced by [`FontRegistry::shape_text`] via `rustybuzz`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShapedGlyph {
+    /// Glyph identifier within the font face.
+    pub glyph_id: u16,
+    /// Horizontal advance width in typographic points (includes kerning/ligatures).
+    pub x_advance: Pt,
+    /// Horizontal placement offset in typographic points.
+    pub x_offset: Pt,
+    /// Vertical placement offset in typographic points.
+    pub y_offset: Pt,
+    /// Byte index in the source UTF-8 string (cluster mapping).
+    pub cluster: u32,
+}
+
+#[cfg(feature = "bundled-fonts")]
+static BUNDLED_LATO_REGULAR: &[u8] = include_bytes!("../assets/fonts/Lato-Regular.ttf");
+
+#[cfg(feature = "bundled-fonts")]
+static BUNDLED_LATO_BOLD: &[u8] = include_bytes!("../assets/fonts/Lato-Bold.ttf");
 
 /// Built-in PDF Standard 14 fallback fonts (used when no custom TTF is loaded).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -103,6 +125,20 @@ impl FontRegistry {
             by_name: BTreeMap::new(),
             default_family: None,
         }
+    }
+
+    /// Creates a [`FontRegistry`] pre-loaded with the bundled SIL OFL 1.1 `Lato`
+    /// Regular and Bold TrueType fonts, configured as the default font family.
+    ///
+    /// Guarantees full Unicode rendering in PDFs across Linux, Docker, and WASM
+    /// without distributing external `.ttf` files.
+    #[cfg(feature = "bundled-fonts")]
+    pub fn with_bundled_fonts() -> Self {
+        let mut reg = Self::new();
+        let _ = reg.load_bytes("Lato", BUNDLED_LATO_REGULAR);
+        let _ = reg.load_bytes("Lato", BUNDLED_LATO_BOLD);
+        reg.set_default("Lato");
+        reg
     }
 
     /// Loads and validates a TrueType/OpenType font from bytes under `name`.
@@ -261,25 +297,53 @@ impl FontRegistry {
         }
     }
 
-    /// Measures the horizontal advance width of `text` in typographic points.
+    /// Shapes `text` using `rustybuzz` (kerning, ligatures, complex scripts, and `BiDi`
+    /// direction detection) when `font_id` refers to a loaded TrueType/OpenType font.
+    ///
+    /// Returns `None` for Standard 14 fallback fonts.
+    pub fn shape_text(
+        &self,
+        font_id: FontId,
+        font_size: Pt,
+        text: &str,
+    ) -> Option<Vec<ShapedGlyph>> {
+        let FontId::Loaded(idx) = font_id else {
+            return None;
+        };
+        let font = self.loaded.get(idx)?;
+        let face = rustybuzz::Face::from_slice(&font.bytes, 0)?;
+        let mut buffer = rustybuzz::UnicodeBuffer::new();
+        buffer.push_str(text);
+        buffer.guess_segment_properties();
+
+        let output = rustybuzz::shape(&face, &[], buffer);
+        let scale = font_size.get() / f32::from(font.units_per_em.max(1));
+        let infos = output.glyph_infos();
+        let positions = output.glyph_positions();
+
+        let mut glyphs = Vec::with_capacity(infos.len());
+        for (info, pos) in infos.iter().zip(positions.iter()) {
+            #[allow(clippy::cast_precision_loss)]
+            glyphs.push(ShapedGlyph {
+                glyph_id: u16::try_from(info.glyph_id).unwrap_or(0),
+                x_advance: Pt::new(pos.x_advance as f32 * scale),
+                x_offset: Pt::new(pos.x_offset as f32 * scale),
+                y_offset: Pt::new(pos.y_offset as f32 * scale),
+                cluster: info.cluster,
+            });
+        }
+        Some(glyphs)
+    }
+
+    /// Measures the horizontal advance width of `text` in typographic points,
+    /// using `rustybuzz` shaping (kerning & ligatures) for loaded TrueType/OpenType fonts.
     pub fn measure_text(&self, font_id: FontId, font_size: Pt, text: &str) -> Pt {
         match font_id {
             FontId::Standard(std_font) => measure_standard_helvetica(std_font, font_size, text),
-            FontId::Loaded(idx) => {
-                if let Some(font) = self.loaded.get(idx)
-                    && let Ok(face) = Face::parse(&font.bytes, 0)
-                {
-                    let scale = font_size.get() / f32::from(font.units_per_em);
-                    let mut total_units = 0u32;
-                    for ch in text.chars() {
-                        let adv = face
-                            .glyph_index(ch)
-                            .and_then(|gid| face.glyph_hor_advance(gid))
-                            .unwrap_or(font.units_per_em / 2);
-                        total_units = total_units.saturating_add(u32::from(adv));
-                    }
-                    #[allow(clippy::cast_precision_loss)]
-                    return Pt::new(total_units as f32 * scale);
+            FontId::Loaded(_) => {
+                if let Some(glyphs) = self.shape_text(font_id, font_size, text) {
+                    let total: f32 = glyphs.iter().map(|g| g.x_advance.get()).sum();
+                    return Pt::new(total);
                 }
                 measure_standard_helvetica(StandardFont::Helvetica, font_size, text)
             }

@@ -348,6 +348,18 @@ fn render_content_types(
     {
         out.push_str(r#"<Default Extension="jpeg" ContentType="image/jpeg"/>"#);
     }
+    if media_parts
+        .values()
+        .any(|(_, fmt)| *fmt == ImageFormat::WebP)
+    {
+        out.push_str(r#"<Default Extension="webp" ContentType="image/webp"/>"#);
+    }
+    if media_parts
+        .values()
+        .any(|(_, fmt)| *fmt == ImageFormat::Svg)
+    {
+        out.push_str(r#"<Default Extension="svg" ContentType="image/svg+xml"/>"#);
+    }
     out.push_str(r#"<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>"#);
     out.push_str(r#"<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>"#);
     if has_styles {
@@ -579,6 +591,19 @@ fn render_blocks(
                     alt_text: img.alt_text.clone(),
                 }));
                 render_paragraph(&para, None, doc, rels, media_parts, doc_pr_id, out);
+            }
+            Block::TableOfContents(toc) => {
+                let heading = Paragraph::new().with_run(
+                    TextRun::new(&toc.title)
+                        .with_style(TextStyle::bold().with_font_size(quildoc_ir::Pt::new(14.0))),
+                );
+                render_paragraph(&heading, None, doc, rels, media_parts, doc_pr_id, out);
+                // Standard OOXML TOC field that Word/LibreOffice can update on open.
+                let max = toc.max_level.clamp(1, 4);
+                let _ = write!(
+                    out,
+                    r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-{max}" \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+                );
             }
             Block::PageBreak => {
                 out.push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);

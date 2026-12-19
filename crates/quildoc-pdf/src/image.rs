@@ -43,12 +43,79 @@ pub(crate) enum PdfImageData {
     },
 }
 
-/// Prepares an [`ImageResource`] for PDF embedding.
+/// Prepares an [`ImageResource`] for PDF embedding (JPEG, PNG, or WebP).
+///
+/// SVG resources are rendered directly as vector primitives by `crate::svg`.
 pub(crate) fn prepare_pdf_image(resource: &ImageResource) -> Result<PdfImageData, PdfError> {
     match resource.format {
         ImageFormat::Jpeg => prepare_jpeg(&resource.bytes),
         ImageFormat::Png => prepare_png(&resource.bytes),
+        ImageFormat::WebP => prepare_webp(&resource.bytes),
+        ImageFormat::Svg => Err(PdfError::InvalidImage {
+            reason: "SVG images are rendered as vector paths, not raster XObjects".to_owned(),
+        }),
     }
+}
+
+fn prepare_webp(bytes: &[u8]) -> Result<PdfImageData, PdfError> {
+    let mut decoder =
+        image_webp::WebPDecoder::new(Cursor::new(bytes)).map_err(|err| PdfError::InvalidImage {
+            reason: format!("WebP header error: {err}"),
+        })?;
+    let (width, height) = decoder.dimensions();
+    if width == 0 || height == 0 || width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION {
+        return Err(PdfError::InvalidImage {
+            reason: format!("WebP dimensions {width}×{height} out of allowed bounds"),
+        });
+    }
+    if u64::from(width).saturating_mul(u64::from(height)) > MAX_IMAGE_PIXELS {
+        return Err(PdfError::InvalidImage {
+            reason: format!(
+                "WebP pixel count ({width}×{height}) exceeds limit of {MAX_IMAGE_PIXELS} pixels"
+            ),
+        });
+    }
+    let output_buf_size = decoder.output_buffer_size().unwrap_or(usize::MAX);
+    if output_buf_size > MAX_DECODED_IMAGE_BYTES {
+        return Err(PdfError::InvalidImage {
+            reason: format!(
+                "WebP decoded buffer ({output_buf_size} bytes) exceeds limit of {MAX_DECODED_IMAGE_BYTES} bytes"
+            ),
+        });
+    }
+    let has_alpha = decoder.has_alpha();
+    let mut raw = vec![0u8; output_buf_size];
+    decoder
+        .read_image(&mut raw)
+        .map_err(|err| PdfError::InvalidImage {
+            reason: format!("WebP decode error: {err}"),
+        })?;
+
+    let (rgb, alpha) = if has_alpha {
+        let mut rgb = Vec::with_capacity((raw.len() / 4) * 3);
+        let mut a = Vec::with_capacity(raw.len() / 4);
+        for chunk in raw.chunks_exact(4) {
+            rgb.extend_from_slice(&chunk[0..3]);
+            a.push(chunk[3]);
+        }
+        let any_transparent = a.iter().any(|&v| v < 255);
+        (rgb, if any_transparent { Some(a) } else { None })
+    } else {
+        (raw, None)
+    };
+
+    let rgb_deflated = zlib_compress(&rgb)?;
+    let alpha_deflated = match alpha {
+        Some(a) => Some(zlib_compress(&a)?),
+        None => None,
+    };
+
+    Ok(PdfImageData::FlateRgb {
+        width,
+        height,
+        rgb_deflated,
+        alpha_deflated,
+    })
 }
 
 fn prepare_jpeg(bytes: &[u8]) -> Result<PdfImageData, PdfError> {

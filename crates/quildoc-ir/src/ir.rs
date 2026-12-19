@@ -20,6 +20,9 @@ pub struct Document {
     pub stylesheet: Stylesheet,
     /// Document-owned binary resources (images).
     pub resources: Resources,
+    /// Optional translucent diagonal watermark rendered on every page.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub watermark: Option<Watermark>,
     /// Ordered sections comprising the document body.
     pub sections: Vec<Section>,
 }
@@ -31,6 +34,7 @@ impl Document {
             metadata: Metadata::new(),
             stylesheet: Stylesheet::new(),
             resources: Resources::new(),
+            watermark: None,
             sections: Vec::new(),
         }
     }
@@ -38,6 +42,91 @@ impl Document {
     /// Appends a [`Section`] to the document.
     pub fn push_section(&mut self, section: Section) {
         self.sections.push(section);
+    }
+}
+
+/// Translucent diagonal watermark rendered behind page content.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Watermark {
+    /// Watermark text (e.g. `"DRAFT"`, `"CONFIDENTIAL"`).
+    pub text: String,
+    /// Font size in typographic points (default `64pt`).
+    pub font_size: Pt,
+    /// Watermark text color (default light gray `rgb(150, 150, 150)`).
+    pub color: Color,
+    /// Opacity in `0.0..=1.0` (default `0.22`).
+    pub opacity: f32,
+    /// Counter-clockwise rotation angle in degrees (default `45.0`).
+    pub angle_deg: f32,
+}
+
+impl Watermark {
+    /// Creates a diagonal translucent watermark with sensible defaults.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            font_size: Pt::new(64.0),
+            color: Color::rgb(150, 150, 150),
+            opacity: 0.22,
+            angle_deg: 45.0,
+        }
+    }
+
+    /// Sets the watermark font size in points.
+    pub const fn with_font_size(mut self, font_size: Pt) -> Self {
+        self.font_size = font_size;
+        self
+    }
+
+    /// Sets the watermark foreground color.
+    pub const fn with_color(mut self, color: Color) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Sets the watermark opacity (`0.0..=1.0`).
+    pub const fn with_opacity(mut self, opacity: f32) -> Self {
+        self.opacity = opacity;
+        self
+    }
+
+    /// Sets the counter-clockwise rotation angle in degrees.
+    pub const fn with_angle(mut self, angle_deg: f32) -> Self {
+        self.angle_deg = angle_deg;
+        self
+    }
+}
+
+/// Automatic Table of Contents block populated with real page numbers during layout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct TableOfContents {
+    /// Heading title displayed above the generated entries.
+    pub title: String,
+    /// Maximum heading depth included (`1..=4`, default `3`).
+    pub max_level: u8,
+}
+
+impl TableOfContents {
+    /// Creates a new Table of Contents with the given title and default `max_level = 3`.
+    pub fn new(title: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            max_level: 3,
+        }
+    }
+
+    /// Sets the maximum heading level included (`1..=4`).
+    pub const fn with_max_level(mut self, max_level: u8) -> Self {
+        self.max_level = max_level;
+        self
+    }
+}
+
+impl Default for TableOfContents {
+    fn default() -> Self {
+        Self::new("Table of Contents")
     }
 }
 
@@ -212,10 +301,22 @@ impl HeaderFooter {
 pub struct Section {
     /// Page dimensions and margins.
     pub page_setup: PageSetup,
-    /// Optional running header.
+    /// Optional running header (applied to normal pages, and to the first page unless
+    /// `different_first_page` is enabled).
     pub header: Option<HeaderFooter>,
-    /// Optional running footer.
+    /// Optional running footer (applied to normal pages, and to the first page unless
+    /// `different_first_page` is enabled).
     pub footer: Option<HeaderFooter>,
+    /// When `true`, the first page of this section uses `first_page_header` /
+    /// `first_page_footer` instead of `header` / `footer` (useful for cover pages).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub different_first_page: bool,
+    /// Optional header used exclusively on the first page when `different_first_page` is `true`.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub first_page_header: Option<HeaderFooter>,
+    /// Optional footer used exclusively on the first page when `different_first_page` is `true`.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub first_page_footer: Option<HeaderFooter>,
     /// Ordered flow of blocks in this section.
     pub blocks: Vec<Block>,
 }
@@ -227,6 +328,9 @@ impl Section {
             page_setup,
             header: None,
             footer: None,
+            different_first_page: false,
+            first_page_header: None,
+            first_page_footer: None,
             blocks: Vec::new(),
         }
     }
@@ -273,6 +377,8 @@ pub enum Block {
     List(List),
     /// A standalone block-level image.
     Image(ImageBlock),
+    /// An automatic Table of Contents populated during layout.
+    TableOfContents(TableOfContents),
     /// An explicit page break.
     PageBreak,
 }

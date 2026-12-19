@@ -4,6 +4,24 @@ Todas as alterações relevantes do projeto `quildoc` são documentadas neste ar
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-18
+
+### Added
+- **Subsetting de Fontes TrueType no PDF (`quildoc-pdf`, via `subsetter`):**
+  - Incorpora no PDF apenas os glifos efetivamente usados no documento (com prefixo padrão PDF `QDOCA*+`, tabela `/W` e `/ToUnicode` CMap remapeados), reduzindo PDFs com fontes customizadas de ~650 KB–1,3 MB para ~15–30 KB.
+- **Shaping Tipográfico Avançado (`quildoc-layout`, via `rustybuzz`):**
+  - Integração de `rustybuzz` (Rust puro) para kerning preciso, ligaturas, scripts complexos e suporte inicial a texto bidirecional (árabe/hebraico) em `FontRegistry::shape_text` e `PositionedText::shaped_glyphs`.
+  - Texto justificado real (`Alignment::Justify`) com distribuição uniforme de espaço entre palavras nas linhas não finais.
+- **Fontes Unicode Embutidas Opcionais (`feature = "bundled-fonts"`):**
+  - Fontes `Lato` Regular e Bold (SIL OFL 1.1) embutidas opcionalmente via `FontRegistry::with_bundled_fonts()`, `quildoc::to_pdf_bundled` e `quildoc::write_pdf_bundled`, garantindo PDFs Unicode sem arquivos `.ttf` externos em Docker/Linux/WASM.
+- **Marca d'Água, Cabeçalho/Rodapé da Primeira Página e Sumário Automático (TOC):**
+  - `Watermark` (`Document::watermark` / `with_watermark`) renderizada em diagonal translúcida (`/ExtGState`) atrás do conteúdo em todas as páginas.
+  - `Section::{different_first_page, first_page_header, first_page_footer}` e builders `different_first_page`, `first_page_header_text`, `first_page_footer_text`.
+  - `Block::TableOfContents(TableOfContents)` (`Document::table_of_contents`) com layout em 2 passagens calculando o número real de página de cada título.
+- **Imagens WebP, SVG Vetorial e Redimensionamento Proporcional:**
+  - `ImageFormat::WebP` (decodificado em Rust puro via `image-webp` com limites de dimensões/pixels/bytes) e `ImageFormat::Svg` (parser vetorial puro em Rust emitindo primitivas PDF nítidas em qualquer zoom: `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polygon>`, `<polyline>`, `<path>`).
+  - Preservação automática da razão de aspecto em `LayoutEngine` quando apenas `width` ou `height` é informado (`Document::image_block_proportional`).
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

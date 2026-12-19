@@ -11,10 +11,13 @@ categories.workspace = true
 
 [dependencies]
 flate2.workspace = true
+image-webp.workspace = true
 quildoc-ir.workspace = true
 quildoc-layout.workspace = true
 pdf-writer.workspace = true
 png.workspace = true
+quick-xml.workspace = true
+subsetter.workspace = true
 ttf-parser.workspace = true
 
 [lints]

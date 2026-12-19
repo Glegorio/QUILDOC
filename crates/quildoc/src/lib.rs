@@ -209,6 +209,36 @@ pub fn write_pdf_default(
     Ok(())
 }
 
+/// Renders a [`quildoc_ir::Document`] to PDF 1.7 bytes using the bundled OFL Unicode fonts
+/// (`Lato` Regular & Bold) with automatic TrueType font subsetting.
+///
+/// # Errors
+///
+/// Returns [`quildoc_pdf::PdfError::Layout`] if document validation or layout
+/// fails, or [`quildoc_pdf::PdfError::Io`] if stream compression fails.
+#[cfg(feature = "bundled-fonts")]
+pub fn to_pdf_bundled(document: &quildoc_ir::Document) -> Result<Vec<u8>, quildoc_pdf::PdfError> {
+    let fonts = quildoc_layout::FontRegistry::with_bundled_fonts();
+    quildoc_pdf::PdfRenderer::new(&fonts).render(document)
+}
+
+/// Renders and saves a [`quildoc_ir::Document`] to a `.pdf` file on disk using the bundled
+/// OFL Unicode fonts (`Lato` Regular & Bold) with automatic TrueType font subsetting.
+///
+/// # Errors
+///
+/// Returns [`quildoc_pdf::PdfError::Layout`] if document validation or layout
+/// fails, or [`quildoc_pdf::PdfError::Io`] if writing the file fails.
+#[cfg(feature = "bundled-fonts")]
+pub fn write_pdf_bundled(
+    document: &quildoc_ir::Document,
+    path: impl AsRef<std::path::Path>,
+) -> Result<(), quildoc_pdf::PdfError> {
+    let fonts = quildoc_layout::FontRegistry::with_bundled_fonts();
+    quildoc_pdf::PdfRenderer::new(&fonts).save(document, path)?;
+    Ok(())
+}
+
 /// Commonly used types for building, reading, writing, laying out, and exporting documents.
 pub mod prelude {
     pub use quildoc_ir::{
@@ -217,8 +247,9 @@ pub mod prelude {
         ImageBlock, ImageFormat, ImageResource, Inline, InlineImage, LineBreak, Link, List,
         ListItem, ListKind, Margins, Metadata, Orientation, PageSetup, Paragraph, ParagraphStyle,
         Pt, ReadOutput, ResolvedParagraphStyle, ResolvedTextStyle, ResourceId, Resources, Section,
-        Style, StyleId, Stylesheet, Table, TableCell, TableRow, TableStyle, TemplateContext,
-        TemplateEngine, TemplateReport, TextRun, TextStyle, UnderlineStyle, VerticalAlignment,
+        Style, StyleId, Stylesheet, Table, TableCell, TableOfContents, TableRow, TableStyle,
+        TemplateContext, TemplateEngine, TemplateReport, TextRun, TextStyle, UnderlineStyle,
+        VerticalAlignment, Watermark,
     };
 
     #[cfg(any(feature = "docx", feature = "xlsx"))]
@@ -235,7 +266,10 @@ pub mod prelude {
     };
 
     #[cfg(feature = "pdf")]
-    pub use quildoc_layout::{FontId, FontRegistry, LayoutEngine, LayoutError, LayoutTree};
+    pub use quildoc_layout::{
+        FontId, FontRegistry, LayoutEngine, LayoutError, LayoutTree, PositionedWatermark,
+        ShapedGlyph,
+    };
 
     #[cfg(feature = "pdf")]
     pub use quildoc_pdf::{PdfError, PdfRenderer};

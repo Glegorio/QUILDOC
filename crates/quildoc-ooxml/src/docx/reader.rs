@@ -223,11 +223,19 @@ fn detect_image_format(
         if ct.eq_ignore_ascii_case("image/jpeg") || ct.eq_ignore_ascii_case("image/jpg") {
             return Some(ImageFormat::Jpeg);
         }
+        if ct.eq_ignore_ascii_case("image/webp") {
+            return Some(ImageFormat::WebP);
+        }
+        if ct.eq_ignore_ascii_case("image/svg+xml") {
+            return Some(ImageFormat::Svg);
+        }
     }
     let ext = path.rsplit('.').next()?.to_ascii_lowercase();
     match ext.as_str() {
         "png" => Some(ImageFormat::Png),
         "jpg" | "jpeg" => Some(ImageFormat::Jpeg),
+        "webp" => Some(ImageFormat::WebP),
+        "svg" => Some(ImageFormat::Svg),
         _ => None,
     }
 }

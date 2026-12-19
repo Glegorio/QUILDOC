@@ -19,7 +19,7 @@ impl fmt::Display for ResourceId {
     }
 }
 
-/// Supported raster image formats.
+/// Supported image formats (raster and vector).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ImageFormat {
@@ -27,6 +27,10 @@ pub enum ImageFormat {
     Png,
     /// Joint Photographic Experts Group (`.jpg` / `.jpeg`).
     Jpeg,
+    /// WebP raster image (`.webp`).
+    WebP,
+    /// Scalable Vector Graphics (`.svg`).
+    Svg,
 }
 
 impl ImageFormat {
@@ -35,6 +39,8 @@ impl ImageFormat {
         match self {
             Self::Png => "image/png",
             Self::Jpeg => "image/jpeg",
+            Self::WebP => "image/webp",
+            Self::Svg => "image/svg+xml",
         }
     }
 
@@ -43,6 +49,8 @@ impl ImageFormat {
         match self {
             Self::Png => "png",
             Self::Jpeg => "jpeg",
+            Self::WebP => "webp",
+            Self::Svg => "svg",
         }
     }
 }

@@ -11,9 +11,9 @@ pub mod tree;
 
 pub use engine::LayoutEngine;
 pub use error::LayoutError;
-pub use font::{FontId, FontMetrics, FontRegistry, LoadedFont, StandardFont};
+pub use font::{FontId, FontMetrics, FontRegistry, LoadedFont, ShapedGlyph, StandardFont};
 pub use quildoc_ir;
 pub use tree::{
     LayoutItem, LayoutPage, LayoutTree, PositionedImage, PositionedLine, PositionedLink,
-    PositionedRect, PositionedText,
+    PositionedRect, PositionedText, PositionedWatermark,
 };

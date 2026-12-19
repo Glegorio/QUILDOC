@@ -42,8 +42,8 @@ Todos os formatos convergem para um modelo semântico intermediário independent
 | **Document IR (`quildoc-ir`)** | Árvore por valor `Send + Sync` (`Document`, `Section`, `PageSetup`, `HeaderFooter`, `Block`, `Paragraph`, `Inline`, `Table`, `List`, `ImageBlock`); unidade tipográfica `Pt` com conversões; herança determinística de estilos em 4 níveis com detecção de ciclos; registro de recursos binários `Arc<[u8]>`; builders fluentes; `TemplateEngine` (loops, condicionais, linhas dinâmicas de tabela, `replace_all`); exportação Markdown (GFM) e HTML5 autocontido; suporte opcional `serde` (JSON ↔ IR); validação estrutural (`validate` / `validate_all`); visão de depuração `summary()`. |
 | **DOCX (`quildoc-ooxml`, feature `docx`)** | Leitor (`DocxReader`) e escritor (`DocxWriter`) sobre OPC/ZIP seguro com suporte a metadados (`core.xml`), estilos e herança (`styles.xml`), listas ordenadas e não ordenadas (`numbering.xml`), parágrafos, runs, formatação inline, quebras de linha/página, hyperlinks externos, tabelas ricas (`tblHeader`, `gridSpan`, `vMerge` ↔ `row_span`, cor de fundo `w:shd`, bordas por lado, alinhamento vertical `w:vAlign`, zebra striping), imagens PNG/JPEG, cabeçalhos/rodapés e `sectPr`. |
 | **XLSX (`quildoc-ooxml`, feature `xlsx`)** | Leitor de workbooks (`XlsxWorkbook`), iterador incremental (`XlsxStreamReader`) e escritor (`Workbook`, `SheetBuilder`, `XlsxWriter`, `write_xlsx`, `to_xlsx_bytes`) com múltiplas abas, cabeçalhos estilizados, largura automática/customizada de colunas, painel congelado, strings compartilhadas/inline, números, booleanos, células de erro, células mescladas, datas `1900`/`1904`, fórmulas (com ou sem cache) e `CellValue::FormulaUncached` explícito. |
-| **Motor de Layout (`quildoc-layout`, feature `pdf`)** | `LayoutTree` independente de formato em coordenadas `Pt` top-down, `FontRegistry` (`ttf-parser` + fallback determinístico Standard 14), quebra automática de linha, alinhamentos, recuos, listas aninhadas, cabeçalhos/rodapés com numeração `{{PAGE}}` / `{{PAGES}}`, paginação automática e divisão de tabelas multipágina com repetição da linha de cabeçalho. |
-| **Backend PDF 1.7 (`quildoc-pdf`, feature `pdf`)** | `PdfRenderer` emitindo PDF 1.7 (`pdf-writer`), fontes Type1 Standard 14 (`WinAnsiEncoding`), incorporação TrueType Unicode (`Type0` / `CIDFontType2` + `ToUnicode` CMap), decodificação PNG com separação de canal alpha `/SMask` (`png`), passthrough direto JPEG (`DCTDecode`), primitivas vetoriais, anotações clicáveis de link URI e metadados. |
+| **Motor de Layout (`quildoc-layout`, feature `pdf`)** | `LayoutTree` independente de formato em coordenadas `Pt` top-down, `FontRegistry` (`ttf-parser` + shaping OpenType via `rustybuzz` para kerning, ligaturas e RTL + `bundled-fonts` Lato OFL opcional + fallback Standard 14), quebra de linha, texto justificado real (`Alignment::Justify`), recuos, listas aninhadas, cabeçalhos/rodapés com 1ª página diferente (`different_first_page`, `{{PAGE}}` / `{{PAGES}}`), marca d'água diagonal translúcida (`Watermark`), Sumário automático em 2 passagens (`TableOfContents`), redimensionamento proporcional de imagens e tabelas multipágina com repetição de cabeçalho. |
+| **Backend PDF 1.7 (`quildoc-pdf`, feature `pdf`)** | `PdfRenderer` emitindo PDF 1.7 (`pdf-writer`), fontes Type1 Standard 14 (`WinAnsiEncoding`), fontes TrueType Unicode **com subsetting automático** (`subsetter`, `Type0` / `CIDFontType2` + `ToUnicode` CMap remapeado), decodificação PNG e WebP com canal alpha `/SMask`, passthrough JPEG (`DCTDecode`), renderização vetorial pura de SVG, marcas d'água translúcidas (`/ExtGState`), anotações clicáveis de link URI e metadados. |
 | **Segurança e Diagnósticos** | `SecurityLimits` configurável contra *ZIP bombs* (leitura limitada por fluxo e razão de compressão), *path traversal*, XXE/Billion Laughs, excesso de entradas ZIP, profundidade abusiva de XML, spans gigantes em tabelas (`max_table_span = 1.024`), bombas de pixels em imagens (`25M` pixels / `64 MiB` máx.) e URIs perigosas no PDF (`javascript:`, `data:`). Erros fatais (`Result<_, E>`) são estritamente separados de avisos não fatais (`Diagnostics`). |
 
 ---
@@ -60,7 +60,7 @@ cargo add quildoc
 
 ```toml
 [dependencies]
-quildoc = "0.2"
+quildoc = "0.3"
 ```
 
 **Diretamente pelo GitHub:**
@@ -79,12 +79,13 @@ Features padrão: `["docx", "xlsx", "pdf"]`. Desabilite o padrão para compilar 
 | *(nenhuma / `default-features = false`)* | **0** (apenas `std`) | `quildoc-ir`: Document IR, estilos, unidades, `replace_text`, `replace_all`, `TemplateEngine`, `to_markdown`, `to_html`, `validate`, `summary` |
 | `docx` | `zip`, `quick-xml` | `DocxReader`, `DocxWriter`, `read_docx*`, `write_docx`, `to_docx_bytes` |
 | `xlsx` | `zip`, `quick-xml` | `XlsxWorkbook`, `XlsxStreamReader`, `Workbook`, `XlsxWriter`, `open_xlsx*`, `write_xlsx`, `to_xlsx_bytes` |
-| `pdf` | `ttf-parser`, `pdf-writer`, `png`, `flate2` | `FontRegistry`, `LayoutEngine`, `PdfRenderer`, `to_pdf*`, `write_pdf*` |
+| `pdf` | `ttf-parser`, `rustybuzz`, `pdf-writer`, `subsetter`, `png`, `image-webp`, `flate2` | `FontRegistry`, `LayoutEngine`, `PdfRenderer`, `to_pdf*`, `write_pdf*` |
+| `bundled-fonts` | *(habilita `pdf` + fontes OFL Lato embutidas)* | `FontRegistry::with_bundled_fonts`, `to_pdf_bundled`, `write_pdf_bundled` |
 | `serde` | `serde` | `Serialize` / `Deserialize` para `Document` IR, estilos, recursos e diagnósticos |
 
 ```toml
 [dependencies]
-quildoc = { version = "0.2", default-features = false, features = ["docx", "pdf"] }
+quildoc = { version = "0.3", default-features = false, features = ["docx", "pdf", "bundled-fonts"] }
 ```
 
 **MSRV:** Rust `1.85+` (Edition `2024`).

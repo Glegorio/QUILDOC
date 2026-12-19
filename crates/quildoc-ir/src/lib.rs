@@ -23,7 +23,7 @@ pub use io::{DocumentReader, DocumentWriter, ReadOutput};
 pub use ir::{
     Block, Document, HeaderFooter, ImageBlock, Inline, InlineImage, LineBreak, Link, List,
     ListItem, ListKind, Margins, Metadata, Orientation, PageSetup, Paragraph, Section, Table,
-    TableCell, TableRow, TextRun,
+    TableCell, TableOfContents, TableRow, TextRun, Watermark,
 };
 pub use resource::{ImageFormat, ImageResource, ResourceId, Resources};
 pub use style::{
